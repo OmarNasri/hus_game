@@ -4,7 +4,7 @@
     "steps": [
       { "zone": "emergency", "slotKind": "bay", "staff": [{ "role": "nurse", "count": 1 }], "durationMin": 15, "supplies": 1 }
     ],
-    "income": 80, "reputationGain": 0.15,
+    "income": 28, "reputationGain": 0.15,
     "decayPerMinByAcuity": { "1": 2.0, "2": 0.5, "3": 0.25 }, "walkoutAtZero": true
   },
   {
@@ -13,7 +13,7 @@
       { "zone": "emergency", "slotKind": "bay", "staff": [{ "role": "doctor", "count": 1 }], "durationMin": 10, "supplies": 0 },
       { "zone": "ward", "slotKind": "bed", "staff": [{ "role": "nurse", "count": 1 }], "durationMin": 90, "supplies": 2 }
     ],
-    "income": 220, "reputationGain": 0.3,
+    "income": 77, "reputationGain": 0.3,
     "decayPerMinByAcuity": { "1": 2.0, "2": 0.5, "3": 0.25 }, "walkoutAtZero": true
   },
   {
@@ -22,7 +22,7 @@
       { "zone": "emergency", "slotKind": "bay", "staff": [{ "role": "doctor", "count": 1 }, { "role": "nurse", "count": 1 }], "durationMin": 25, "supplies": 2 },
       { "zone": "ward", "slotKind": "bed", "staff": [{ "role": "nurse", "count": 1 }], "durationMin": 60, "supplies": 1 }
     ],
-    "income": 300, "reputationGain": 0.45,
+    "income": 105, "reputationGain": 0.45,
     "decayPerMinByAcuity": { "1": 2.0, "2": 0.5, "3": 0.25 }, "walkoutAtZero": false
   },
   {
@@ -31,7 +31,7 @@
       { "zone": "emergency", "slotKind": "bay", "staff": [{ "role": "doctor", "count": 1 }, { "role": "nurse", "count": 1 }], "durationMin": 20, "supplies": 2 },
       { "zone": "ward", "slotKind": "bed", "staff": [{ "role": "nurse", "count": 1 }], "durationMin": 120, "supplies": 3 }
     ],
-    "income": 600, "reputationGain": 0.8,
+    "income": 210, "reputationGain": 0.8,
     "decayPerMinByAcuity": { "1": 2.0, "2": 0.5, "3": 0.25 }, "walkoutAtZero": false
   }
 ]

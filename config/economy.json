@@ -1,6 +1,6 @@
 {
   "dailyGrant": 300,
-  "supplyUnitCost": 10,
+  "supplyUnitCost": 15,
   "supplyBatchSize": 10,
   "supplyDelayMin": 20,
   "suppliesLowAt": 10,

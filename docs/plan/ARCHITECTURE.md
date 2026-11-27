@@ -76,7 +76,7 @@ export type Acuity = 1 | 2 | 3;                 // 1 = immediate
 export type SlotKind = 'seat' | 'triageDesk' | 'bay' | 'bed'
   | 'imaging' | 'pharmacy' | 'hdu'
   | 'lab' | 'theatre' | 'rehab' | 'clinicRoom'; // all but the first four are used from M2
-export type ModifierId = string;                // documented keys in KNOWN_MODIFIERS (contracts/types.ts const): arrivalRateMult, callInCostMult, supplyCostMult, supplyDelayMult,
+export type ModifierId = string;                // AS BUILT: KNOWN_MODIFIERS is an `as const` tuple, KnownModifierId = (typeof KNOWN_MODIFIERS)[number]; ModifierId stays a string so 'stepDurationMult:<slotKind>' works. Keys: arrivalRateMult, callInCostMult, supplyCostMult, supplyDelayMult,
                                                 // stepDurationMult (optionally 'stepDurationMult:<slotKind>'), wageMult, hireCostMult, trainingSpeedMult, fatigueRateMult, incomeMult,
                                                 // reputationGainMult, strainRateMult, wardCoverageBonus, researchSlots, trainingSlots, electiveCapacityPerDay
 export type PatientPhase = 'waiting' | 'treating' | 'recovering' | 'discharged' | 'died' | 'walkedOut';
@@ -121,6 +121,7 @@ export interface WorldSnapshot {
   hospitalName: string;          // chosen by the player at new game; not translated
   funds: number; supplies: number; supplyOrderEta: Minutes | null; reputation: number /*0..100*/; tier: number;
   strain: number; collapseCountdownMin: Minutes | null;
+  strainLevel: StrainLevel;      // 'ok' | 'warn' | 'critical', derived by the strain module from StrainConfig.warnAt/criticalAt (added by T-079; the UI and renderer never hard-code 60/85)
   market: MarketSnapshot;        // league table, win progress (section 6b)
   progression: ProgressionSnapshot; research: ResearchSnapshot; contracts: readonly ContractSnapshot[];
   accreditation: AccreditationSnapshot; finance: FinanceSnapshot; elective: ElectiveSnapshot;
@@ -209,7 +210,7 @@ export interface ISimulation {
 }
 export const SIM_VERSION = 1;                    // bumped whenever the serialised sim state shape changes; a migration is added in src/gameplay/sim/core/migrate.ts
 export interface SimOptions { hospitalName?: string }      // default comes from the UI (i18n default name), the sim never translates
-export interface SimFactory { create(config: GameConfig, seed: number, opts?: SimOptions): ISimulation; restore(config: GameConfig, json: string): ISimulation /* migrates older simVersion, throws SimRestoreError on unknown ids */ }
+export interface SimFactory { create(config: GameConfig, seed: number, opts?: SimOptions): ISimulation; restore(config: GameConfig, json: string): ISimulation /* migrates older simVersion, throws SimRestoreError (gameplay/sim/core/errors.ts, not a contract) with code 'corrupt' | 'tooNew' | 'unknownId' | 'migrationFailed' */ }
 
 // ---- saving (contracts/save.ts; implemented in src/engine/save by T-036) ----
 export const SAVE_VERSION = 1;
@@ -273,15 +274,17 @@ export interface GameConfig { sim: SimConfig; arrivals: ArrivalConfig; condition
   wardEvents: WardEventConfig[]; marketEvents: MarketEventConfig[]; outpatient: OutpatientConfig;
   botOrder: string[] /* merged from content packs: upgrade/research ids in the order GrowthBot buys them */ }   // M2 parts default to empty/neutral when their files are missing
 export interface SimConfig { tickSec: number /*0.1*/; minutesPerTick: number /*0.3*/; startFunds: number; startSupplies: number; startReputation: number; collapseGraceMin: number; debtLimit: number; waitingSeats: number; corridorOverflowCap: number; wardCoverage: number; reassignMin: number;
-  careTargetMinByAcuity: Record<'1'|'2'|'3', Minutes> /* a patient is "seen in time" if their first step starts within this wait; start 5 / 30 / 90 */ }
+  careTargetMinByAcuity: Record<'1'|'2'|'3', Minutes> /* a patient is "seen in time" if their first step starts within this wait; start 5 / 30 / 90 */;
+  retainTicks: number /* ticks a finished patient stays in SimState before pruning */; historyDays: number /* day-stats ring length, 30 */ }
+// All SimConfig keys, including waitingSeats and corridorOverflowCap, live in config/sim.json (NOT arrivals.json).
 export interface RenderConfig { tileWidthPx: number /*64*/; tileHeightPx: number /*32*/; elevationPxPerMeter: number /*24*/; zoomMin: number /*0.35*/; zoomMax: number /*2*/; panSpeedPxPerSec: number; palette: Record<string, string> /* + other keys per T-002 */ }
 /** Market and win rules. All 0..100 metrics. weights sum to 100. */
 export interface MarketConfig {
   roundDays: number /*7: one league week*/; winRounds: number /*3*/; minDayForWin: number /*140*/; minWinScore: number /*72*/;
   weights: Record<MetricId, number>;               // 25 / 30 / 20 / 15 / 10
   windowDays: number /*7: rolling window for player metrics*/;
-  finance: { fundsTargetByTier: number[]; dailyNetRefByTier: number[] };   // index = tier - 1, length 6; see GDD 4.8 formulas
-  availability: { inTimeWeight: number /*0.6*/ };
+  finance: { fundsTargetByTier: number[]; dailyNetRefByTier: number[]; fundsWeight: number };   // index = tier - 1, length 6; fundsWeight = share of the funds term vs the daily-net term; see GDD 4.8 formulas
+  availability: { inTimeWeight: number /*0.6*/; lostPenaltyMult: number /* penalty multiplier for walkouts and turned-away patients */ };
   quality: { deathPenaltyMult: number /*4*/ };
   satisfaction: { reputationWeight: number /*0.5*/; waitRefMin: Minutes };
   wellbeing: { fatigueWeight: number /*0.6*/ };
@@ -310,16 +313,24 @@ export interface ContractConfig { id: string; nameKey: string; tier: number; off
 export interface AccreditationConfig { levels: { level: number; auditDay: number; minMetrics: Partial<Metrics>; requiredUpgradeIds: string[]; rewardEffects: Record<ModifierId, number>; failReputation: number; retryAfterDays: number }[] }
 export interface AutomationConfig { rules: { id: string; nameKey: string; kind: 'autoOrderSupplies' | 'autoCallIn' | 'autoRest' | 'hourPolicy'; defaultParam: number; unlockedBy: string | null; costPerDay: number }[] }
 export interface FinanceConfig { loanLimitByTier: number[]; interestPctPerDay: number; emergencyFundingAmountByTier: number[]; emergencyCooldownDays: number /*30*/; emergencyReputationCost: number }
-export interface HiringConfig { poolSize: number; refreshDays: number /*7*/; skillWageMult: number[]; trainingPrograms: { id: string; nameKey: string; fromSkill: number; durationDays: number; cost: number; specialtyId?: SpecialtyId }[]; quitRiskPerDayAtLowWellbeing: number }
+export interface HiringConfig { poolSize: number; refreshDays: number /*7*/; skillWageMult: number[]; hireCostWageMult: number /*hire cost = wagePerDay x this*/; trainingPrograms: { id: string; nameKey: string; fromSkill: number; durationDays: number; cost: number; specialtyId?: SpecialtyId }[]; quitRiskPerDayAtLowWellbeing: number }
 export interface WardEventConfig { id: string; nameKey: string; minTier: number; chancePerDay: number; durationDays: number; warnMin: Minutes; effects: Record<ModifierId, number> }
 export interface MarketEventConfig { id: string; nameKey: string; newsKey: string; minDay: number; chancePerDay: number; durationDays: number; cooldownDays: number; effects: Record<ModifierId, number>; rivalDrift?: Partial<Metrics>; targetRivalId?: string }
 export interface OutpatientConfig { referralsPerDayByTier: number[]; waitTargetDays: number; appointmentSlotMin: Minutes; priorityBelowEmergency: boolean }
 export interface StepConfig { zone: Zone; slotKind: SlotKind; staff: { role: Role; specialty?: SpecialtyId; count: number }[]; durationMin: Minutes; supplies: number }
 export interface ConditionConfig { id: string; nameKey: string; acuity: Acuity[] /*possible acuities*/; minTier: number; weight: number; steps: StepConfig[]; income: number; reputationGain: number; decayPerMinByAcuity: Record<'1'|'2'|'3', number>; walkoutAtZero: boolean }
-// ArrivalConfig, StaffConfig, EconomyConfig, StrainConfig, UpgradeConfig, LayoutConfig, RenderConfig: defined in T-002 following GDD section 4 key names.
+// ArrivalConfig, StaffConfig, EconomyConfig, StrainConfig, RenderConfig: AS BUILT in src/engine/contracts/config.ts (JSDoc carries units). Summary:
+//   ArrivalConfig { baseRatePerHour, hourCurve[24], tierRateMult[6] (DEPRECATED: all 1.0, TierConfig.arrivalMult is authoritative), reputationRateMult[{reputation, mult}] }
+//   StaffConfig { wagePerDayByRole, fatiguePerMinBusy, fatigueRecoverPerMin, fatigueSlowAt, fatigueSpeedMult, forcedRestMin, callInCostByRole, callInDelayMin, callInDurationMin, startStaff[{role,post,count}], namePool }
+//   EconomyConfig { dailyGrant (tier 1; later tiers TierConfig.dailyGrant), supplyUnitCost, supplyBatchSize, supplyDelayMin, suppliesLowAt, supplyStorageCap, reputationLossPerDeath, reputationLossPerWalkout, fullRepGainWaitMin }
+//   StrainConfig { perWaitingOverCapacity, perAcuity1Waiting, acuity1GraceMin, perFatiguedStaff, perSuppliesEmpty, recoveryPerMin, deathSpike, warnAt (60), criticalAt (85) }
+//   RenderConfig { tileWidthPx, tileHeightPx, elevationPxPerMeter, zoomMin, zoomMax, panSpeedPxPerSec, wheelZoomStep, fitPaddingPx, wallHeightMeters, furnitureHeightMeters, kindOrder, moveTweenSec, palette,
+//                  + (T-079) postWaypoints: Record<Zone, string>, restWaypoint: string, corridorWaypoints: string[], walkSpeedMps: number }
+// Other contract notes (as built): all snapshot arrays and snapshot objects are `readonly`; helper types CommandType (= Command['type']), SimEventType (= SimEvent['type']), UiScreen, SaveReadResult, SaveWriteResult, StrainLevel (T-079) are exported.
+// Renderer position convention (DECIDED, no new snapshot fields): see section 6c "Agent positions".
 export interface LayoutConfig { rooms: { id: string; x: number; y: number; w: number; h: number; labelKey: string; unlockTier: number }[]; slots: { id: string; kind: SlotKind; roomId: string; x: number; y: number; unlockTier: number }[]; entrance: { x: number; y: number }; waypoints: { id: string; x: number; y: number }[] }
 ```
-The T-002 implementer fills the elided `*Config` types, adds JSDoc units, and lists any deviation in its report. After T-002 is `done`, contract changes go through the planner.
+The code in `src/engine/contracts/**` is now the source of truth for signatures; this section is a reading aid. Contract changes go through the planner (small engine-dev contract tasks such as T-079).
 
 ### Composition (src/app/)
 ```ts
@@ -347,9 +358,20 @@ The T-002 implementer fills the elided `*Config` types, adds JSDoc units, and li
   | 80 | strain | strain, alerts, collapse check |
   | 85 | progression (M2) | tier unlock checks (daily), upgrade effects registration |
   | 86 | research, contracts, accreditation, events (M2/M2b) | daily progress, offers, audits, ward events |
+  | 89 | (core) | day close on the last tick of a day: push today's `DayStats` into `market.history`, emit `dayEnded`, reset day stats (reserved) |
   | 90 | market | per-tick fatigue sampling; at day rollover player metrics, rivals (by stage), league, round end, win |
 
-- `SimModule = { id: string; order: number; commands?: Command['type'][]; init?(state, cfg): void; handleCommand?(cmd, state, cfg): CommandResult; run(ctx: { state; cfg; rng; events; tick; isDayEnd: boolean }): void }`. `init` creates the module's `state.ext[id]` defaults (also called on restore for missing keys, so old saves load). Modules are pure functions of `(state, config, rng, events)` with their own unit tests. `core/pipeline.ts` sorts by `order`, rejects duplicate ids and orders, and fails a test if a command type has no handler. After `collapsed` or `won` only the core tick counter advances.
+  Orders 20 and 89 and the module id `core` are reserved. `state.day++` and `tickOfDay = 0` happen after **all** modules ran, so on a day-end tick every module still sees the ending day number. `dayEnded` fires at order 89, before the market (90) updates the league, so a listener that wants the new league must read the snapshot after `step()` returns.
+
+- `SimModule` (AS BUILT, `src/gameplay/sim/core/module.ts`): `{ id; order; commands?: CommandType[]; init?(state, cfg); newGame?(ctx); validateCommand?(cmd, ctx): CommandResult; applyCommand?(cmd, ctx): void; run(ctx); decorateSnapshot?(snap: MutableSnapshot, state, cfg) }` with `ModuleContext = { state, cfg, rng, events, tick, isDayEnd }`. `validateCommand` runs at dispatch and again at apply time and must not mutate; `applyCommand` runs at order 20 (start of the step). `init` creates `state.ext[id]` defaults (also on restore when the key is missing, so old saves load). `newGame` runs on new games only (initial staff etc.). `decorateSnapshot` runs in module order. `ctx.rng` is the module's own stream, forked once from the run seed by module id and restored from the save by id. `core/pipeline.ts` sorts by `order`, rejects duplicate ids and orders, and fails a test if a command type has no handler. After `collapsed` or `won` only the core tick counter advances.
+- **Module authoring rules** (reviewers check these):
+  1. Do not read core values (`getMod`, `tierConfig`, config constants) at module top level: `core/pipeline.ts` eager-globs `module.ts` files, so a top-level import-time read creates an import cycle. Read inside functions.
+  2. `decorateSnapshot` must copy: never put a reference to live state into the snapshot (the snapshot is readonly to consumers and cached per tick).
+  3. Write modifiers only through `setModifierSource` / `clearModifierSource` (T-080 adds a guard test). Never assign into the modifier table in `SimState` directly.
+  4. Do not retain `ctx` (it is reused per module per tick after T-080) and do not call `Math.random`, `Date` or the DOM.
+  5. Daily work only when `ctx.isDayEnd`; read post-day-close league data after `step()`, not in a `dayEnded` listener (see order table note).
+- **RNG**: `Rng` is mulberry32 with a single 2^32 cycle, so forked streams are offsets into the same cycle and may overlap over a very long campaign. Accepted (DECISIONS.md); do not add per-stream algorithms.
+- **Restore**: `SimRestoreError` (`src/gameplay/sim/core/errors.ts`) has codes `corrupt`, `tooNew`, `unknownId`, `migrationFailed`. T-080 adds shape-checks so malformed records raise `corrupt` instead of a TypeError later.
 - Daily work (market, progression, research, contracts, hiring refresh) runs only on the day-rollover tick, so the per-tick cost stays low.
 
 ### 6b. Market module (src/gameplay/sim/market/)
@@ -365,6 +387,11 @@ Pure functions on plain inputs so they are testable without the full sim.
 - Layers (bottom to top): static floor (diamond tiles baked once, for example into one cached Graphics/texture), back walls (only the N and W room edges, so nothing occludes agents), a **depth-sorted layer** holding furniture boxes (beds, bays, seats, desk), patients, staff and floating markers, then a screen-space overlay (vignette, selection ring labels).
 - Depth sorting: sort the sorted layer by `depthKey` only when an entity moved or was added (dirty flag), not blindly every frame. Furniture boxes are at most 2 x 1 tiles so a centre-point key is sufficient. An occupant has a higher tie-break than the furniture it sits on.
 - Placeholder primitives (no art files): diamond floor tiles with per-room colour, extruded box prisms (three Graphics faces with shaded tints) for beds, bays, desk, seats; patients are small extruded markers whose shape/number encodes acuity, staff are coloured capsules/markers with a D or N label. Projected positions are rounded to whole pixels to avoid shimmer.
+- **Agent positions (DECIDED; the sim stays free of coordinates for agents, `PatientView`/`StaffView` get no x/y).** The renderer derives a target world position per frame from the snapshot plus layout config, and moves the drawn position toward it at `RenderConfig.walkSpeedMps` (metres per real second, scaled by the game speed), keeping its own per-id "current position" map (renderer-local, never serialised). Rules, in a pure tested function `agentTarget(view, snapshot, layout, render)`:
+  - Patient with `slotId` set: that slot's `x,y` (the patient sorts in front of its furniture). Patient with `slotId` null and phase `waiting` (corridor overflow): the corridor queue, i.e. positions spaced along `RenderConfig.corridorWaypoints` in ascending patient id order. Any other patient with `slotId` null (between steps): stays where it is until it gets a slot. New patients spawn at `layout.entrance`.
+  - Staff with `patientId` set (busy): beside that patient's slot (fixed 1 m offset). Idle staff: the anchor `layout.waypoints[RenderConfig.postWaypoints[post]]`, spread on a small deterministic grid by id rank so they do not overlap. `moving`: the same target as idle (the new `post`), so the walk is the tween from the old position. `resting` and `training`: `restWaypoint` (staff room). `offShift`: hidden. Called-in temporary staff spawn at the entrance.
+  - Contract impact: none on the snapshot. Four `RenderConfig` keys are added by T-079 (before T-019). Content packs that add zones add a `postWaypoints` entry and a waypoint.
+  - Config guard (T-081, in the config loader): every layout slot and waypoint satisfies `x + y <= 128` (the `depthKey` packing limit) and every `postWaypoints` value is a real waypoint id.
 - Picking: `screen -> (camera inverse) -> iso ground -> world`. Candidate entities are those whose footprint or marker bounds contain the point. The **topmost** (highest `depthKey`) wins. Otherwise fall back to the tile, and the slot or room at that tile. Pure function, unit-tested with fixed projections.
 
 ## 7. Performance budgets

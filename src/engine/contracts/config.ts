@@ -70,8 +70,6 @@ export interface ArrivalConfig {
   baseRatePerHour: number;
   /** 24 multipliers (unitless, index = hour of day 0..23): daytime peak, evening surge */
   hourCurve: number[];
-  /** unitless arrival multiplier per tier, index = tier - 1 */
-  tierRateMult: number[];
   /** reputation-to-rate mapping: piecewise-linear points, sorted by reputation */
   reputationRateMult: { /** reputation 0..100 */ reputation: number; /** unitless multiplier */ mult: number }[];
 }
@@ -172,6 +170,14 @@ export interface RenderConfig {
   kindOrder: { floor: number; furniture: number; agent: number; overlay: number };
   /** seconds for the renderer to tween an entity between two tick positions, real seconds */
   moveTweenSec: number;
+  /** waypoint id (from layout.json waypoints) where staff of each zone stand while on post */
+  postWaypoints: Record<Zone, string>;
+  /** waypoint id where off-duty or resting staff stand */
+  restWaypoint: string;
+  /** ordered waypoint ids agents route through between rooms */
+  corridorWaypoints: string[];
+  /** agent walking speed, metres per real second (1 tile = 1 m) */
+  walkSpeedMps: number;
   /** colours as '#rrggbb', keyed by role, e.g. 'floor', 'wall', 'acuity1', 'acuity2', 'acuity3', 'doctor', 'nurse', 'selection' */
   palette: Record<string, string>;
 }

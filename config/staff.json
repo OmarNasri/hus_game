@@ -1,7 +1,7 @@
 {
-  "wagePerDayByRole": { "doctor": 160, "nurse": 100, "specialist": 240, "technician": 130 },
-  "fatiguePerMinBusy": 0.12,
-  "fatigueRecoverPerMin": 0.15,
+  "wagePerDayByRole": { "doctor": 240, "nurse": 150, "specialist": 360, "technician": 195 },
+  "fatiguePerMinBusy": 0.35,
+  "fatigueRecoverPerMin": 0.1,
   "fatigueSlowAt": 70,
   "fatigueSpeedMult": 0.7,
   "forcedRestMin": 120,

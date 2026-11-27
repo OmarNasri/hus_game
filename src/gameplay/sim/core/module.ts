@@ -7,7 +7,13 @@ import type { Command, CommandResult, CommandType, GameConfig, IEventBus, IRng, 
 import type { SimState } from './state';
 import type { MutableSnapshot } from './snapshot';
 
-/** What a module sees on each call. */
+/**
+ * What a module sees on each call. The core reuses ONE context object per module for the whole run and only updates
+ * `tick` and `isDayEnd` between calls. Modules must not retain `ctx` (or `ctx.state` sub-objects across a restore):
+ * do not store it in closures, fields or timers; read what you need during the call.
+ * Modifiers are written only through setModifierSource/clearModifierSource, and getMod/tierConfig are never
+ * called at module top level (import-cycle rule): call them inside hooks.
+ */
 export interface ModuleContext {
   state: SimState;
   cfg: GameConfig;
@@ -34,6 +40,12 @@ export interface SimModule {
   commands?: CommandType[];
   /** Creates state.ext[id] defaults. Called at new game and on restore when the key is missing (old saves load). */
   init?(state: SimState, cfg: GameConfig): void;
+  /**
+   * Optional. Called on restore for every module whose state.ext[id] exists in the save (after missing blocks were
+   * filled by init). Throw (SimRestoreError or any Error, wrapped as 'corrupt') when the block is malformed, so a bad save
+   * fails at load time instead of on the first run.
+   */
+  validateExt?(ext: unknown, cfg: GameConfig): void;
   /** New game only (not on restore): populate initial entities (staff, ...). Uses the module's own rng. */
   newGame?(ctx: ModuleContext): void;
   /** Validate a command NOW (at dispatch) and again when it is applied. Must not mutate state. */

@@ -40,6 +40,7 @@ export function buildSnapshot(state: SimState, cfg: GameConfig, modules: readonl
     reputation: state.reputation,
     tier: state.tier,
     strain: state.strain,
+    strainLevel: 'ok',
     collapseCountdownMin: state.collapseCountdownMin,
     market: {
       round: m.round,

@@ -7,7 +7,7 @@ Plan overview (round 2 replan, 68 tasks): the campaign is 10-20 real hours (win 
 | Milestone | Scope | Tasks |
 |---|---|---|
 | M0 Skeleton | build, empty iso floor, loop, sim tick | T-001 to T-009 (9) |
-| M1 Vertical slice | tier 1 ward playable, league (2 invented rivals), **save/load**, FI/EN, camera | T-010 to T-029, T-036 (21) |
+| M1 Vertical slice | tier 1 ward playable, league (2 invented rivals), **save/load**, FI/EN, camera | T-010 to T-029, T-036, T-079 to T-082 (25) |
 | M2 Progression systems and tiers 1-3 content | upgrades, hiring, specialists, research, automation, loans, tier 2 and 3 packs, full rival roster with stages, market events, UI for these (to about Day 75, 6.5 h) | T-030 to T-035, T-037 to T-039, T-041, T-060 to T-062, T-064 to T-066, T-073, T-076, T-077 (19) |
 | M2b Long-arc content and balance | outpatient, contracts, accreditation, tier 4-6 packs, strategy panels, large-plan visuals, balance harness, win timing, soak | T-040, T-063, T-067 to T-070, T-071, T-072, T-074, T-075, T-078 (11) |
 | M3 Polish | art, audio, settings, tutorial, perf, difficulty, release | T-050 to T-057 (8) |
@@ -130,19 +130,20 @@ T-003, T-004, T-005, T-006, T-009, T-010 can run in parallel (disjoint files). T
 
 ### T-008: App composition root and game states
 - owner: engine-dev
-- status: todo
+- status: done
 - depends: T-003, T-005, T-006, T-007, T-004
 - files: src/main.ts, src/app/**, src/engine/config/**, tests/app/**
 - interfaces: wires ISimulation, IRenderer, IUi, IAudio (null object if audio is missing), IGameLoop
 - acceptance:
-  - [ ] Loads all `config/*.json` (including `market.json` and `rivals.json`) and merges every `config/content/tier<N>/*.json` content pack through a zod-validated loader (clear error with file and key). A missing optional file or pack folder falls back to defaults (tier 1 only). Validates: market weights sum to 100, per-tier arrays have 6 entries, rival ids unique, rival colours hex, rival stages sorted with the first `fromDay` = 1, ids unique across packs, and cross-references (upgrade `requires`, condition ids, specialty ids, `botOrder` ids) resolve. Computes the `contentHash`
-  - [ ] Game states Boot, MainMenu, Playing, Paused, DaySummary, GameOver, Victory implemented with a tested transition table (Victory goes to Playing on continue, or MainMenu)
-  - [ ] Playing: loop steps the sim, renders the snapshot via Pixi and updates the DOM UI, with a visible ticking clock in the HUD
-  - [ ] Wires localisation: `renderer.init(host, config, ui.t)` and `ui.onLanguageChange -> renderer.setTranslator(ui.t)`
-  - [ ] `window.__game = { sim, stepTicks(n), snapshot(), dispatch(cmd), seed }` exposed (also in production build)
-  - [ ] `npm run smoke` passes and produces a screenshot showing the empty isometric floor with the HUD
-  - [ ] Seed read from `?seed=` or random, language from `?lang=fi|en` (overrides the saved setting, for smoke tests), and the seed is shown in the menu/footer
+  - [x] Loads all `config/*.json` (including `market.json` and `rivals.json`) and merges every `config/content/tier<N>/*.json` content pack through a zod-validated loader (clear error with file and key). A missing optional file or pack folder falls back to defaults (tier 1 only). Validates: market weights sum to 100, per-tier arrays have 6 entries, rival ids unique, rival colours hex, rival stages sorted with the first `fromDay` = 1, ids unique across packs, and cross-references (upgrade `requires`, condition ids, specialty ids, `botOrder` ids) resolve. Computes the `contentHash`
+  - [x] Game states Boot, MainMenu, Playing, Paused, DaySummary, GameOver, Victory implemented with a tested transition table (Victory goes to Playing on continue, or MainMenu)
+  - [x] Playing: loop steps the sim, renders the snapshot via Pixi and updates the DOM UI, with a visible ticking clock in the HUD
+  - [x] Wires localisation: `renderer.init(host, config, ui.t)` and `ui.onLanguageChange -> renderer.setTranslator(ui.t)`
+  - [x] `window.__game = { sim, stepTicks(n), snapshot(), dispatch(cmd), seed }` exposed (also in production build)
+  - [x] `npm run smoke` passes and produces a screenshot showing the empty isometric floor with the HUD
+  - [x] Seed read from `?seed=` or random, language from `?lang=fi|en` (overrides the saved setting, for smoke tests), and the seed is shown in the menu/footer
 - notes: `src/main.ts` is the only file that imports from all layers.
+- review: PASS (reviewer). Fixed in review: src/main.ts passed no `onAction` to DomUi, so Esc/F/A never reached App (Paused and quit-to-menu were unreachable). Follow-ups: pack-entry cross-ref errors name the root file and a merged index instead of the pack file; App.dispose leaves the WebAudio context open (IAudio has no dispose).
 
 ### T-009: Audio manager skeleton
 - owner: ui-audio-dev
@@ -174,273 +175,361 @@ T-003, T-004, T-005, T-006, T-009, T-010 can run in parallel (disjoint files). T
 - notes: slot positions in metres on the 40x24 plan. `config/upgrades.json` and `config/progression.json` belong to T-030 (until then the loader uses defaults: tier 1 only). The orchestrator can schedule T-010 in parallel with M0-A.
 
 #### Parallel batch M1-A (needs T-005, T-006, T-007 and T-010 done)
-T-011, T-012, T-013, T-016, T-019, T-021, T-022, T-023, T-026, T-027, T-029, T-036 (disjoint dirs and disjoint i18n string files). UI tasks T-021/T-022/T-023/T-029 build against mock snapshots from the contracts and are verified live in T-025. T-036 needs only T-002, T-003 and T-007 (and may start in M0-A). Note T-014 depends on T-011/T-012/T-013, T-015 comes after it, T-028 after T-017.
+**Doc-sync update (post-M0 review).** Hardening and contract tasks: T-080 (gameplay-dev, sim core hardening, ready now), then T-079 (engine-dev, contract delta, needs T-008 and T-080), then T-081 (engine-dev, tooling and config guards, needs T-008 and T-079). T-016, T-019 and T-021 depend on T-079. T-082 (UI DOM tests, Finnish wording) needs T-021.
+**Ready now** (T-008 is not a dependency; disjoint dirs and disjoint i18n string files): T-080, T-011, T-012, T-013, T-022, T-023, T-026, T-027, T-029, T-036. **After T-079**: T-016, T-019, T-021. T-080 is dispatched first because it changes how `ctx` is built and adds the guards the new modules are written against, but its file set (`src/gameplay/sim/core/**`) is disjoint from the module tasks, so they may run alongside it. UI tasks T-021/T-022/T-023/T-029 build against mock snapshots from the contracts and are verified live in T-025. T-036 needs only T-002, T-003 and T-007 (and may start in M0-A). Note T-014 depends on T-011/T-012/T-013, T-015 comes after it, T-028 after T-017.
 
 ### T-011: Arrival generator
 - owner: gameplay-dev
-- status: todo
+- status: done
 - depends: T-007, T-010
 - files: src/gameplay/sim/arrivals/**, tests/sim/arrivals/**
 - interfaces: IRng (forked stream `arrivals`), ConditionConfig, ArrivalConfig
 - acceptance:
-  - [ ] `arrivals/module.ts` registers per the pipeline (order 30). It spawns patients with exponential gaps whose rate follows `baseRatePerHour * hourCurve[hour] * tierRateMult[tier-1] * repMult * getMod('arrivalRateMult')`
-  - [ ] Condition picked by weight among those with `minTier <= tier` (conditions come from the merged config, so packs work without code changes), acuity picked from the condition's list
-  - [ ] Statistical test: over 200 simulated days the mean arrivals per day is within 10% of the expected value. Fixed seed gives a fixed sequence. Same test at tier 4 with a hand-set tier
-  - [ ] Seat assignment: free seats first, then the corridor, and at `corridorOverflowCap` the patient is turned away (counted as walkedOut, `patientWalkedOut` event). Every arrival increments `DayStats.arrived`
+  - [x] `arrivals/module.ts` registers per the pipeline (order 30). It spawns patients with exponential gaps whose rate follows `baseRatePerHour * hourCurve[hour] * tierConfig(state, cfg).arrivalMult * repMult * getMod('arrivalRateMult')`. `ArrivalConfig.tierRateMult` is deprecated and must **not** be read (it is all 1.0 and is removed by T-081). Seats and overflow come from `cfg.sim.waitingSeats` / `cfg.sim.corridorOverflowCap`. Read `tierConfig` and `getMod` inside functions, never at module top level (ARCHITECTURE.md section 6 authoring rules)
+  - [x] Condition picked by weight among those with `minTier <= tier` (conditions come from the merged config, so packs work without code changes), acuity picked from the condition's list
+  - [x] Statistical test: over 200 simulated days the mean arrivals per day is within 10% of the expected value. Fixed seed gives a fixed sequence. Same test at tier 4 with a hand-set tier
+  - [x] Seat assignment: free seats first, then the corridor, and at `corridorOverflowCap` the patient is turned away (counted as walkedOut, `patientWalkedOut` event). Every arrival increments `DayStats.arrived`
 
 ### T-012: Patient lifecycle: waiting, decay, admission policy
 - owner: gameplay-dev
-- status: todo
+- status: done
 - depends: T-007, T-010
 - files: src/gameplay/sim/patients/**, tests/sim/patients/**
 - interfaces: Policy, PatientView, SimEvent
 - acceptance:
-  - [ ] `patients/module.ts` registers (order 40). Stability decays per minute by acuity (halved when admitted and queued). At 0 the patient dies (acuity 1/2) or walks out (acuity 3 with `walkoutAtZero`), with the events
-  - [ ] `admit` command: marks the patient admitted (queue for step 0), invalid for dead/treated patients
-  - [ ] Policies `fifo` and `acuity` auto-admit whenever the next step's slot + staff could be free (`manual` never auto-admits). Tests for ordering with ties
-  - [ ] `waitedMin` and `avgWaitMin` stats are tracked. Also `DayStats.seen` and `seenInTime` (a patient counts as seen when their first treatment step starts, in time if the wait is within `SimConfig.careTargetMinByAcuity`). The treatment module (T-014) calls the exported `markSeen(state, patient)` helper from here
-  - [ ] Tests for `seenInTime` boundaries (exactly at the target counts as in time)
-  - [ ] Finished patients (discharged, died, walked out) are removed from `SimState` `retainTicks` after they finish (so the renderer can fade them), with a test that the patient array stays bounded over 10 days
+  - [x] `patients/module.ts` registers (order 40). Stability decays per minute by acuity (halved when admitted and queued). At 0 the patient dies (acuity 1/2) or walks out (acuity 3 with `walkoutAtZero`), with the events
+  - [x] `admit` command: marks the patient admitted (queue for step 0), invalid for dead/treated patients
+  - [x] Policies `fifo` and `acuity` auto-admit whenever the next step's slot + staff could be free (`manual` never auto-admits). Tests for ordering with ties
+  - [x] `waitedMin` and `avgWaitMin` stats are tracked. Also `DayStats.seen` and `seenInTime` (a patient counts as seen when their first treatment step starts, in time if the wait is within `SimConfig.careTargetMinByAcuity`). The treatment module (T-014) calls the exported `markSeen(state, patient)` helper from here
+  - [x] Tests for `seenInTime` boundaries (exactly at the target counts as in time)
+  - [x] Finished patients (discharged, died, walked out) are removed from `SimState` `retainTicks` after they finish (so the renderer can fade them), with a test that the patient array stays bounded over 10 days
 
 ### T-013: Staffing: posts, fatigue, rest, call-in
 - owner: gameplay-dev
-- status: todo
+- status: done
 - depends: T-007, T-010
 - files: src/gameplay/sim/staffing/**, tests/sim/staffing/**
 - interfaces: StaffView, `setPost`, `restStaff`, `callInStaff` commands
 - acceptance:
-  - [ ] `staffing/module.ts` registers (order 60). `setPost` moves the staff to `moving` for `reassignMin`, and then idle at the new post. Posts are generic over `Zone` (only emergency and ward exist in tier 1)
-  - [ ] Fatigue rises while busy (scaled by `getMod('fatigueRateMult')`) and falls while idle/resting, with slow-down above 70 and a forced rest at 100 (all from config/staff.json)
-  - [ ] `callInStaff` charges `callInCost * getMod('callInCostMult')` (fails with `insufficientFunds`), spawns after `callInDelayMin`, and leaves after `callInDurationMin` (a busy staff member finishes their current step first)
-  - [ ] Tests for each rule, plus an idle-staff query `findIdle(state, role, zone, specialty?)`
+  - [x] `staffing/module.ts` registers (order 60). `setPost` moves the staff to `moving` for `reassignMin`, and then idle at the new post. Posts are generic over `Zone` (only emergency and ward exist in tier 1)
+  - [x] Fatigue rises while busy (scaled by `getMod('fatigueRateMult')`) and falls while idle/resting, with slow-down above 70 and a forced rest at 100 (all from config/staff.json)
+  - [x] `callInStaff` charges `callInCost * getMod('callInCostMult')` (fails with `insufficientFunds`), spawns after `callInDelayMin`, and leaves after `callInDurationMin` (a busy staff member finishes their current step first)
+  - [x] Tests for each rule, plus an idle-staff query `findIdle(state, role, zone, specialty?)`
+  - [x] Coverage semantics: a ward step's `staff: [{role: 'nurse', count: 1}]` means **coverage**, not exclusive occupation. Staffing exposes `coveredBeds(state, cfg)` (a ward-post nurse that is idle or busy covers up to `wardCoverage + getMod('wardCoverageBonus')` occupied beds, in a deterministic order by staff id, never counting nurses who are moving, resting or off shift), used by T-014 and by `SlotView.covered`. Test: 2 nurses and 7 beds cover 6, a resting nurse covers none
+- review: PASS (QA). Follow-ups: fatigueSpeed not yet composed into core staffSpeedMult (stub); forced rest only recovers to ~82 (above fatigueSlowAt 70), tune in balance pass; T-014 must handle a busy staff member forced to rest mid-step (patientId cleared by staffing).
 
 ### T-014: Treatment pipeline
 - owner: gameplay-dev
-- status: todo
+- status: done
 - depends: T-011, T-012, T-013
 - files: src/gameplay/sim/treatment/**, tests/sim/treatment/**
 - interfaces: StepConfig (with `staff: {role, specialty?, count}[]`), SlotView, `findIdle`
 - acceptance:
-  - [ ] `treatment/module.ts` registers (order 50). An admitted patient starts a step when a free, **unlocked** slot of `slotKind`, enough idle staff matching the step's roles (and specialty if given) in the right zone, and supplies are all available. Supplies are consumed at start, priced with `getMod('supplyCostMult')`. The code is generic over `SlotKind`, `Zone` and `Role` (a test uses a hand-made condition with imaging, lab and theatre steps), so later content packs need data only
-  - [ ] Step duration = `durationMin * getMod('stepDurationMult') * getMod('stepDurationMult:<slotKind>') / staffSpeedMult(staff)` (the last is the T-007 function)
-  - [ ] Emergency steps progress only while their staff are present (fatigue slows them). Ward steps progress only when the bed is covered (one nurse per `wardCoverage + getMod('wardCoverageBonus')` beds, nurse post = ward)
-  - [ ] Step end frees staff and slot, and moves on to the next step (the patient goes to `recovering` in a bed). Final step completion discharges the patient, pays income (times `getMod('incomeMult')`) and adds reputation (times `getMod('reputationGainMult')`). Events fire
-  - [ ] When a patient's first step starts, call T-012's `markSeen` (feeds the care-availability metric)
-  - [ ] Supplies shortage blocks the step and sets a flag used by strain. Tests for all four starter conditions end-to-end with a handful of ticks
+  - [x] `treatment/module.ts` registers (order 50). An admitted patient starts a step when a free, **unlocked** slot of `slotKind`, enough idle staff matching the step's roles (and specialty if given) in the right zone, and supplies are all available. Supplies are consumed at start, priced with `getMod('supplyCostMult')`. The code is generic over `SlotKind`, `Zone` and `Role` (a test uses a hand-made condition with imaging, lab and theatre steps), so later content packs need data only
+  - [x] Step duration = `durationMin * getMod('stepDurationMult') * getMod('stepDurationMult:<slotKind>') / staffSpeedMult(staff)` (the last is the T-007 function)
+  - [x] Emergency steps progress only while their staff are present (fatigue slows them). Ward steps progress only when the bed is covered (T-013 `coveredBeds`: one ward-post nurse per `wardCoverage + getMod('wardCoverageBonus')` beds). A ward step's `staff: [{nurse, 1}]` entry means **coverage, not exclusive occupation**: the nurse is not reserved or marked busy for the step, so the same nurse can cover several beds and still do other ward work. Ward steps therefore do not wait for an "idle nurse" via `findIdle`; they wait for coverage
+  - [x] Step end frees staff and slot, and moves on to the next step (the patient goes to `recovering` in a bed). Final step completion discharges the patient, pays income (times `getMod('incomeMult')`) and adds reputation (times `getMod('reputationGainMult')`). Events fire
+  - [x] When a patient's first step starts, call T-012's `markSeen` (feeds the care-availability metric)
+  - [x] Supplies shortage blocks the step and sets a flag used by strain. Tests for all four starter conditions end-to-end with a handful of ticks
 
 ### T-015: Economy
 - owner: gameplay-dev
-- status: todo
+- status: done
 - depends: T-014
 - files: src/gameplay/sim/economy/**, tests/sim/economy/**
 - interfaces: `orderSupplies` command, DayStats
 - acceptance:
-  - [ ] `economy/module.ts` registers (order 70). `orderSupplies` charges batches x 10 x unit cost x `getMod('supplyCostMult')`, delivery after `supplyDelayMin * getMod('supplyDelayMult')` (`suppliesDelivered` event, `supplyOrderEta` in the snapshot). Insufficient funds fails
-  - [ ] Day rollover pays wages (times `getMod('wageMult')`) for permanent staff, adds the current tier's `dailyGrant` (`tierConfig`), emits `dayEnded` with real stats and resets day stats
-  - [ ] Debt below the current tier's `-debtLimit` raises the `debt` alert, and collapse is handled by T-016
-  - [ ] Tests for charges, delivery timing, and day rollover maths
+  - [x] `economy/module.ts` registers (order 70). `orderSupplies` charges batches x 10 x unit cost x `getMod('supplyCostMult')`, delivery after `supplyDelayMin * getMod('supplyDelayMult')` (`suppliesDelivered` event, `supplyOrderEta` in the snapshot). Insufficient funds fails
+  - [x] Day rollover pays wages (times `getMod('wageMult')`) for permanent staff, adds the current tier's `dailyGrant` (`tierConfig`), emits `dayEnded` with real stats and resets day stats
+  - [x] Debt below the current tier's `-debtLimit` raises the `debt` alert, and collapse is handled by T-016
+  - [x] Tests for charges, delivery timing, and day rollover maths
+- review: PASS (2026-11-27). Verified with temp tests (deleted): over 5 days with all real modules, sum(income-costs) equals funds delta exactly, per day too; call-in charged once; discharge income once; multi-order delivery clamps to cap; pre-module restore and determinism. The debt/suppliesLow alerts are raised by strain (debt at funds < 0, collapse below -debtLimit). Notes for T-018: the balance test measures Days 2-5, but T-018 targets Days 3-10, and the competent net rises over time (seed 1 day 4 +1179, seed 5 day 5 +1368), so the Days 3-10 average may go above 900. Seed 3 is thin (avg +354). The reviewer fixed the `withProposed` doc comment (it mutates in place).
 
 ### T-016: Strain and collapse
 - owner: gameplay-dev
-- status: todo
-- depends: T-007, T-010
+- status: done
+- depends: T-007, T-010, T-079
 - files: src/gameplay/sim/strain/**, tests/sim/strain/**
 - interfaces: StrainConfig, Alert, `collapsed` event
 - acceptance:
-  - [ ] `strain/module.ts` registers (order 80). Strain per GDD 4.4 (over-capacity waiting, acuity-1 overdue, exhausted staff, supply-blocked steps, death spikes, recovery, times `getMod('strainRateMult')`) computed from `SimState`, clamped to 0-100
-  - [ ] `collapseCountdownMin` runs while strain is 100, resets when it drops. At 0: `status = 'collapsed'`, `collapsed` event with cause. Debt (below the current tier's debt limit) also collapses. After collapse `step()` is a no-op for game logic (the tick still increments)
-  - [ ] Alerts (`strainHigh` at 85, `acuity1Waiting`, `suppliesLow`, `staffExhausted`, `debt`) raised and cleared with events and no duplicates
-  - [ ] Pure-function tests with hand-built states
+  - [x] `strain/module.ts` registers (order 80). Strain per GDD 4.4 (over-capacity waiting, acuity-1 overdue, exhausted staff, supply-blocked steps, death spikes, recovery, times `getMod('strainRateMult')`) computed from `SimState`, clamped to 0-100
+  - [x] `collapseCountdownMin` runs while strain is 100, resets when it drops. At 0: `status = 'collapsed'`, `collapsed` event with cause. Debt (below the current tier's debt limit) also collapses. After collapse `step()` is a no-op for game logic (the tick still increments)
+  - [x] Alerts (`strainHigh` at 85, `acuity1Waiting`, `suppliesLow`, `staffExhausted`, `debt`) raised and cleared with events and no duplicates
+  - [x] Pure-function tests with hand-built states
+  - [x] `decorateSnapshot` sets `snapshot.strainLevel` (`'critical'` at `StrainConfig.criticalAt`, `'warn'` at `warnAt`, else `'ok'`; thresholds from config only, boundary tests at 59.99/60/84.99/85). `strainHigh` alert uses the same thresholds
+  - [x] Debt collapse threshold uses the current tier's `debtLimit` (`tierConfig`). Report the idle-player funds curve (funds per day for an IdleBot over 6 days) so T-018 can tune it (GDD 4.5 measured gaps)
+- review: PASS (game-reviewer). Verified: 19 strain tests, tests/sim green twice, check:layers OK. Death delta counted exactly once across the order-89 dayStats reset (temp hand-built and integration tests). Seed-4 Day-1 idle collapse is balance, not a bug: no admissions, so untreated patients die (6 deaths x deathSpike 8 = 48) while waiting stays above seats/2 from ~10:00, so recovery never applies; strain hits 100 at 20:02 and holds (waiting 6-7, rise >= 0) for the 60-min grace. Idle funds curve (default staff, manual policy, economy at T-015 state, seeds 1/2/3/5): end of Days 1-6 = 1180, 860, 540, 220, -100, -420 (-320/day; debt collapse at -2000 would be about Day 11). Handed to T-018.
 
 ### T-017: Simulation integration
 - owner: gameplay-dev
-- status: todo
+- status: done
 - depends: T-011, T-012, T-013, T-014, T-015, T-016
 - files: src/gameplay/sim/core/**, src/gameplay/sim/index.ts, tests/sim/integration/**
 - interfaces: ISimulation (full), module order in ARCHITECTURE.md section 6
 - acceptance:
-  - [ ] `Simulation.step` runs the registered modules in the documented order through the pipeline. All commands from section 5 that M1 modules own (`admit`, `setPolicy`, `setPost`, `restStaff`, `orderSupplies`, `callInStaff`, `setSpeed`, `startNextDay`) work end-to-end via `dispatch`. M2 commands return `invalidState` until their module registers. The `market` step is a no-op hook until T-028
-  - [ ] `startNextDay` resumes after `dayEnded` (the sim auto-pauses at the day end: `speed = 0` plus a snapshot flag `awaitingNextDay`). Report any contract deviation to the planner
-  - [ ] Determinism test (seed + command log, 3 days) passes. A step with 40 patients and 12 staff takes under 1 ms (benchmark test with a generous 5 ms CI bound), and the average tick over a 10-day run is under 0.1 ms in the benchmark report
-  - [ ] Serialize/restore mid-run, then continue: identical to an uninterrupted run (also across a day boundary)
-  - [ ] **Bounded state**: after a 30-day run the serialised state is under 100 KB and the patient array is bounded (test)
-  - [ ] A "state shape" test snapshots the key tree of the serialised state, so a shape change without a `SIM_VERSION` bump fails the test
+  - [x] `Simulation.step` runs the registered modules in the documented order through the pipeline. All commands from section 5 that M1 modules own (`admit`, `setPolicy`, `setPost`, `restStaff`, `orderSupplies`, `callInStaff`, `setSpeed`, `startNextDay`) work end-to-end via `dispatch`. M2 commands return `invalidState` until their module registers. The `market` step is a no-op hook until T-028
+  - [x] `startNextDay` resumes after `dayEnded` (the sim auto-pauses at the day end: `speed = 0` plus a snapshot flag `awaitingNextDay`). Report any contract deviation to the planner
+  - [x] Determinism test (seed + command log, 3 days) passes. A step with 40 patients and 12 staff takes under 1 ms (benchmark test with a generous 5 ms CI bound), and the average tick over a 10-day run is under 0.1 ms in the benchmark report
+  - [x] Serialize/restore mid-run, then continue: identical to an uninterrupted run (also across a day boundary)
+  - [x] **Bounded state**: after a 30-day run the serialised state is under 100 KB and the patient array is bounded (test)
+  - [x] A "state shape" test snapshots the key tree of the serialised state, so a shape change without a `SIM_VERSION` bump fails the test
 - notes: also exposes `createSimulation` and the `SimFactory` from `src/gameplay/sim/index.ts`.
+- review: PASS (2026-11-27). The reviewer fixed the state-shape test (tests/sim/integration/integration.test.ts and its snapshot). As delivered it pinned no patient fields (`patients[]` was empty at tick 1200 on seed 9) and only `[]:string` for the ext/rng ids. It now merges keys across all array elements, requires patients, pins module/RNG ids, and checks a committed `SHAPE_HASH_BY_VERSION[SIM_VERSION]` that `vitest -u` cannot overwrite. Follow-ups: (1) `core/pipeline.ts` `unhandledCommands` still lists the core-handled `startNextDay`/`continueEndless`, so a future "nothing unhandled" check can never pass. Exclude LIFECYCLE_COMMANDS and update tests/sim/core/core.test.ts:211. (2) `index.ts:4` doc typo ", ;". (3) The T-025 day-end notes are in the review report.
 
 ### T-018: Autoplay bots and short balance scenarios
 - owner: gameplay-dev
-- status: todo
+- status: done
 - depends: T-017, T-028
-- files: src/gameplay/bot/**, tests/sim/scenarios/short/**, config/arrivals.json, config/economy.json, config/strain.json, config/market.json, config/rivals.json
+- files: src/gameplay/bot/**, tests/sim/scenarios/short/**, config/conditions.json, config/sim.json, config/staff.json, config/arrivals.json, config/economy.json, config/strain.json, config/market.json, config/rivals.json
+- review: PASS 2026-11-27 (game-reviewer). `tests/sim` green twice (246/246), `npm test` 618/618 (includes the user-approved loosened strain tests (a)/(a2)), typecheck, check:layers and smoke OK. Bots use only public dispatch/getSnapshot/events with no state writes; decide every 10 runner ticks; behaviours discovered by glob; day-end handled by startNextDay plus one step. Temp runs (deleted) on seeds 1-5: SaneBot survives, start rank 3 -> rank 1 from Day 1 (score about 99 vs rivals about 65); avg net Days 3-10 is 647/898/610/734/794, deterministic (identical on re-run), seeds 6-12 are 608-800, so seed 2 at 898 is not luck but is close to the edge; max funds 6.3k-8.6k vs 30-day costs about 54k-59k. IdleBot is last on every day; funds 170/-460/-1090/-1720 on all seeds (no admissions); debt collapse on Day 4. Win flow override test verified. Reviewer fix: the extra-behaviour test now uses `createSaneBot([extra])` (it previously bypassed it). Follow-ups for the planner: (1) GDD 4.4 still says debtLimit 2000 at tier 1, but it is now 1500, which the idle Day-4 debt collapse needs (2000 would be Day 5). Sync the GDD and progression tier 1. (2) Stale comment at tests/sim/integration/integration.test.ts:195 says "strain recovery 0.1", but it is 0.03. (3) Win/runaway risk (T-040/T-074/T-037): a no-upgrade SaneBot wins on Day 154 (seeds 1 and 3, wonCount 1), with funds about 122k at the win, and passes 30 days of costs around Day 70. Rivals stay at about 66 for 160 days. (4) Surge sensitivity (T-037): at 2x arrivals (3.0/h) SaneBot collapses from strain on Day 5 for seeds 2 and 3 with 5-7k EUR banked. At 1.5x (2.25/h) strain stays at about 0. Recovery 0.03/min still clears about 20 strain overnight (seed 1 at 3.0/h: 21 -> 0).
 - interfaces: ISimulation, Command
 - acceptance:
-  - [ ] `src/gameplay/bot/` has `IdleBot`, `SaneBot` (acuity policy, orders supplies at 30%, keeps staff posts balanced, calls in staff on high strain) and a `runBot({config, seed, days, bot, overrides})` helper that returns per-day stats, league ranks, win day and the average tick time. Bots decide at most once per 10 ticks. SaneBot behaviours live in `bot/behaviours/*.ts` and are discovered by `import.meta.glob`, so later tasks add behaviours without editing shared files
-  - [ ] **Short horizon (CI):** `SaneBot` survives 10 days on 5 different seeds
-  - [ ] League (M1, 2 rivals): `SaneBot` finishes Day 10 with a better rank than it started with and ahead of at least one rival on at least 4 of 5 seeds. `IdleBot` is ranked last whenever the league is read
-  - [ ] `IdleBot` (does nothing) collapses before the end of Day 4 on every seed, and is not collapsing on Day 1 (the player gets a grace period)
-  - [ ] Win flow test with a test-only market override (`winRounds: 1, roundDays: 2, minDayForWin: 1, minWinScore: 0`): a bot that reaches #1 triggers `won` exactly once, the sim then ignores steps until `continueEndless`, and play continues
-  - [ ] A report function (`formatReport(seed, days)`) is exposed and tested, including league rank per day. The script file `scripts/sim-report.mjs` is added by T-025
-  - [ ] Tuning changes (if any) are only in the 5 listed config files and are documented in the report. M1 does not need a real win (tier 1 has no upgrades), only a visible climb. Full win balance is T-040
+  - [x] `src/gameplay/bot/` has `IdleBot`, `SaneBot` (acuity policy, orders supplies at 30%, keeps staff posts balanced, calls in staff on high strain) and a `runBot({config, seed, days, bot, overrides})` helper that returns per-day stats, league ranks, win day and the average tick time. Bots decide at most once per 10 ticks. SaneBot behaviours live in `bot/behaviours/*.ts` and are discovered by `import.meta.glob`, so later tasks add behaviours without editing shared files
+  - [x] **Short horizon (CI):** `SaneBot` survives 10 days on 5 different seeds
+  - [x] League (M1, 2 rivals): `SaneBot` finishes Day 10 with a better rank than it started with and ahead of at least one rival on at least 4 of 5 seeds. `IdleBot` is ranked last whenever the league is read
+  - [x] `IdleBot` (does nothing) collapses before the end of Day 4 on every seed, and is not collapsing on Day 1 (the player gets a grace period). **Funds curve (GDD 4.5)**: the idle player's funds are negative by the end of Day 3 on every seed (measured today: 0 is reached only around Day 4-5 with `startFunds` 1500). Tune `startFunds`, `dailyGrant`, wages or condition income in the listed config files
+  - [x] **Economy not too generous (GDD 4.5)**: `SaneBot` at tier 1 nets roughly +300 to +900 EUR per day averaged over Days 3-10 (measured today: about 3,990), on every seed, and funds never exceed 30 days of costs. Tune `income` in `config/conditions.json` (add it to this task's files) or wages and grants, keeping the T-010 tests green
+  - [x] Win flow test with a test-only market override (`winRounds: 1, roundDays: 2, minDayForWin: 1, minWinScore: 0`): a bot that reaches #1 triggers `won` exactly once, the sim then ignores steps until `continueEndless`, and play continues
+  - [x] A report function (`formatReport(seed, days)`) is exposed and tested, including league rank per day. The script file `scripts/sim-report.mjs` is added by T-025
+  - [x] Tuning changes (if any) are only in the 5 listed config files and are documented in the report. M1 does not need a real win (tier 1 has no upgrades), only a visible climb. Full win balance is T-040
 
 ### T-019: Isometric ward view: furniture, patients, staff, bars
 - owner: graphics-dev
-- status: todo
-- depends: T-005, T-010
-- files: src/graphics/ward/**, tests/graphics/ward/**
-- interfaces: IRenderer.render, PatientView/StaffView/SlotView, `DepthLayer` and iso helpers from T-005
+- status: done
+- review: PASS (2026-11-27). Tests are green, check:layers is OK, tsc, build and smoke are green, and a Playwright probe showed no errors. The reviewer fixed 2 per-frame allocations: `WardView.place` now projects through a scratch `{x,y,z}`, and the `FrameStats` GL wrapper uses fixed args instead of `...args` and `apply`. Follow-ups: the `sweep()` array literal and Map entry destructuring allocate per frame; the GL draw wrapper is installed in production builds too (gate it behind DEV or `?stats`); `iso/entityPosition.ts` has dead `patientPosition`/`staffPosition`.
+- depends: T-005, T-010, T-079
+- files: src/graphics/ward/**, src/graphics/floor/**, src/graphics/PixiRenderer.ts, src/graphics/dev/**, tests/graphics/ward/**, tests/graphics/floor/**
+- interfaces: IRenderer.render, PatientView/StaffView/SlotView, `DepthLayer` and iso helpers from T-005, `RenderConfig.postWaypoints/restWaypoint/corridorWaypoints/walkSpeedMps` (T-079)
 - acceptance:
-  - [ ] Slots as extruded box primitives built from `LayoutConfig` for every `SlotKind` (bed: 1x2 tiles, bay: 2x2 with a low partition, seat, triage desk, plus generic boxes with a kind colour for the later kinds so content packs show up without code), each added to the `DepthLayer` with the furniture kind order. Locked slots hidden. Progress bar above the slot for the current step and an "uncovered bed" marker
-  - [ ] Patients: small extruded markers, shape by acuity (triangle, diamond, circle), a stability ring (green/amber/red), a small condition letter. They move smoothly (lerp in world space, projected each frame, not lerped in screen space) between the entrance, seat, bay, bed. Dead or walked-out patients fade out. A patient in a bed sorts in front of the bed
-  - [ ] Staff: coloured capsule markers labelled by role letter (D, N, S, T), a fatigue bar, colour by post, a visible link line to their current patient when busy
-  - [ ] Depth sorting is correct while agents walk diagonally past furniture (a pure test over scripted positions checks the order from `depthKey`). `DepthLayer` re-sorts only when something moved
-  - [ ] Corridor overflow area is shown and a strain vignette overlays the canvas at strain 85+ (alpha from a pure function with tests)
-  - [ ] Screenshot test via the smoke harness shows the populated ward after 600 ticks (zoomed and unzoomed look readable)
+  - [x] **Agent positions follow ARCHITECTURE.md section 6c "Agent positions"**: a pure function `agentTarget(view, snapshot, layout, render)` returns the world target for corridor patients (queue along `corridorWaypoints`), idle, moving, busy and resting staff, and new arrivals (entrance). The drawn position walks toward the target at `walkSpeedMps` (renderer-local position map, pruned for removed ids). Tests cover each case, including a corridor patient getting a seat and a staff `moving` after `setPost`
+  - [x] `palette.floorAlt` is used (alternate tile tint on the floor in `src/graphics/floor/**`) or removed from `config/render.json` and its test, whichever the implementer prefers, reported in the notes
+  - [x] The vignette uses `snapshot.strainLevel` and `snapshot.strain` (no hard-coded 85)
+  - [x] A dev/perf stats hook exposes draw calls (Pixi renderer info) and the FPS average through `window.__game.renderStats()` when present (or a `getRenderStats()` on `PixiRenderer`), used by the smoke screenshot test to log them. No budget failure yet (T-054)
+  - [x] Slots as extruded box primitives built from `LayoutConfig` for every `SlotKind` (bed: 1x2 tiles, bay: 2x2 with a low partition, seat, triage desk, plus generic boxes with a kind colour for the later kinds so content packs show up without code), each added to the `DepthLayer` with the furniture kind order. Locked slots hidden. Progress bar above the slot for the current step and an "uncovered bed" marker
+  - [x] Patients: small extruded markers, shape by acuity (triangle, diamond, circle), a stability ring (green/amber/red), a small condition letter. They move smoothly (lerp in world space, projected each frame, not lerped in screen space) between the entrance, seat, bay, bed. Dead or walked-out patients fade out. A patient in a bed sorts in front of the bed
+  - [x] Staff: coloured capsule markers labelled by role letter (D, N, S, T), a fatigue bar, colour by post, a visible link line to their current patient when busy
+  - [x] Depth sorting is correct while agents walk diagonally past furniture (a pure test over scripted positions checks the order from `depthKey`). `DepthLayer` re-sorts only when something moved
+  - [x] Corridor overflow area is shown and a strain vignette overlays the canvas at strain 85+ (alpha from a pure function with tests)
+  - [x] Screenshot test via the smoke harness shows the populated ward after 600 ticks (zoomed and unzoomed look readable)
+- notes: (graphics-dev) agentTarget/TargetContext in `src/graphics/ward/agentTarget.ts`; `palette.floorAlt` is used (floor/style `altFactor`); stats via `PixiRenderer.getRenderStats()` and `globalThis.__renderStats()` (App can forward it as `window.__game.renderStats`); screenshots `artifacts/screenshots/T-019-ward.png` and `T-019-ward-zoom.png`; screenshot criterion verified with a Playwright probe at 2000 ticks because `npm run build`/smoke was blocked by unrelated `src/gameplay/sim/market` type errors at the time. Also fixed T-026 review items (tap button/slop, cached plan rect). `iso/entityPosition.ts` placeholders `patientPosition`/`staffPosition` are now unused (outside this task's files).
 
 ### T-020: Isometric picking, selection and VFX
 - owner: graphics-dev
-- status: todo
+- status: done
 - depends: T-019
 - files: src/graphics/interaction/**, src/graphics/vfx/**, tests/graphics/interaction/**
 - interfaces: IRenderer.onPick, setSelection, handleEvent, iso helpers (ARCHITECTURE.md section 6c)
 - acceptance:
-  - [ ] Click a patient/staff/slot emits `onPick`, with empty space emitting null. Hover highlight. A selected entity gets an outline (a diamond footprint ring for slots). Pointer coordinates go through the Pixi world container inverse so picking stays correct under any pan/zoom from T-026
-  - [ ] Picking rule (pure function `pickAt(screenPt, entities, iso)`): candidates are the entities whose marker bounds (agents) or footprint diamond/box (slots) contain the point, the **topmost by `depthKey` wins**, agents beat furniture at equal key, otherwise the tile under the cursor maps to a slot or null. Tests: overlapping agent and bed, two agents on a diagonal, click on a tile edge, click outside the plan
-  - [ ] Floating text on `patientDischarged` ("+income", formatted by the passed-in `Translate`/format helper), a red flash on `patientDied`, and a pulse on acuity-1 arrival
-  - [ ] VFX are object-pooled (no per-event allocation growth in a 1000-event test)
+  - [x] Click a patient/staff/slot emits `onPick`, with empty space emitting null. Hover highlight. A selected entity gets an outline (a diamond footprint ring for slots). Pointer coordinates go through the Pixi world container inverse so picking stays correct under any pan/zoom from T-026
+  - [x] Picking rule (pure function `pickAt(screenPt, entities, iso)`): candidates are the entities whose marker bounds (agents) or footprint diamond/box (slots) contain the point, the **topmost by `depthKey` wins**, agents beat furniture at equal key, otherwise the tile under the cursor maps to a slot or null. Tests: overlapping agent and bed, two agents on a diagonal, click on a tile edge, click outside the plan
+  - [x] Floating text on `patientDischarged` ("+income", formatted by the passed-in `Translate`/format helper), a red flash on `patientDied`, and a pulse on acuity-1 arrival
+  - [x] VFX are object-pooled (no per-event allocation growth in a 1000-event test)
+- review: PASS (QA 2026-11-27). Reviewer fixes: hover now clears on stage `pointerleave` (PixiRenderer.ts init, it was sticky when the pointer left onto the HUD or out of the window), and the hover outline fallback changed from white at 0.55 to #3a7ca5 at 0.9 (highlight.ts:15,17) because white was invisible on the light floor and the beds. Playwright probe: the selection survives right-drag and middle-drag, a left-drag does not pick, and an empty click clears. Follow-ups: add `palette.hover` to render.json; replace the `t('lang.fi')==='Finnish'` language sniff with an explicit locale; reuse PickBox objects in `WardView.collectPickBoxes`; hoist the per-frame `step` closure in `vfx.update`.
 
 ### T-021: HUD live data and alerts
 - owner: ui-audio-dev
-- status: todo
-- depends: T-006
-- files: src/ui/hud/**, src/ui/i18n/strings/hud.ts, tests/ui/hud/**
-- interfaces: WorldSnapshot, Alert
-- notes: built and tested against mock snapshots (contracts only). Strings in `strings/hud.ts` with both `en` and `fi`. The rank badge slot belongs to T-029.
+- status: done
+- depends: T-006, T-079
+- files: src/ui/hud/**, src/ui/shell/hudModel.ts, src/ui/i18n/strings/hud.ts, tests/ui/hud/**, tests/ui/shell/hudModel*.test.ts
+- interfaces: WorldSnapshot (including `strainLevel`), Alert
+- notes: built and tested against mock snapshots (contracts only). **The strain level comes from `snapshot.strainLevel`**: delete the hard-coded `STRAIN_WARN_AT`/`STRAIN_CRITICAL_AT` and the local `strainLevel()` in `src/ui/shell/hudModel.ts` (map `'ok'|'warn'|'critical'` to the existing CSS classes and `hud.strain.*` strings), and update the existing hudModel tests. The `T-079` snapshot default is `'ok'`. Strings in `strings/hud.ts` with both `en` and `fi`. The rank badge slot belongs to T-029.
 - acceptance:
-  - [ ] Top bar shows real values, with strain colour thresholds (60 amber, 85 red) and a collapse countdown when at 100
-  - [ ] Alert strip shows active alerts, with severity styling and an icon plus text (not colour alone)
-  - [ ] Event log (last N lines) fed from SimEvents with i18n templates in both languages (including `rankChanged`, `roundEnded`, `won`, `tierUnlocked`), re-rendered correctly when the language is switched
-  - [ ] A small "saved" indicator (text "Saved, Day N" fading out) driven by a `UiApi`-free `ui.notify('saved', {day})` call from the app, and a play-time readout in a tooltip on the clock
-  - [ ] Unit tests for the alert ordering and for the template parameters (formatting itself is T-006's `format.ts`)
+  - [x] Top bar shows real values, with strain colouring from `snapshot.strainLevel` (amber `warn`, red `critical`, thresholds live in `config/strain.json`) and a collapse countdown when at 100
+  - [x] Alert strip shows active alerts, with severity styling and an icon plus text (not colour alone)
+  - [x] Event log (last N lines) fed from SimEvents with i18n templates in both languages (including `rankChanged`, `roundEnded`, `won`, `tierUnlocked`), re-rendered correctly when the language is switched
+  - [x] A small "saved" indicator (text "Saved, Day N" fading out) driven by a `UiApi`-free `ui.notify('saved', {day})` call from the app, and a play-time readout in a tooltip on the clock
+  - [x] Unit tests for the alert ordering and for the template parameters (formatting itself is T-006's `format.ts`)
+- review: PASS (game-reviewer). Reviewer fixes: alert strip given aria-live=polite (index.ts), burst-limiter `recent` array capped at burstMax (logModel.ts, it grew without bound under a warn/critical-only stream), two Finnish collapse lines reworded (hud.ts). Follow-ups for the planner: T-025 mounts the HUD from App.ts; when the log is full, evict info lines before warn/critical ones; the alert strip goes display:none when empty, which hurts live-region announcements; the per-frame alertsSignature string allocation.
 
 ### T-022: Queue, staff and action panels
 - owner: ui-audio-dev
-- status: todo
+- status: done
 - depends: T-006
 - files: src/ui/panels/**, src/ui/i18n/strings/panels.ts, tests/ui/panels/**
 - interfaces: UiApi.dispatch, Command, Selection
 - notes: built and tested against mock snapshots. All strings in `strings/panels.ts` with `en` and `fi`. Money via T-006 `formatMoney`. The staff roster must cope with up to 40 staff (scrolling list, grouped by post), because later tiers grow the team.
+- review: (PASS, 2026-11-27, attempt 2) All 4 items fixed and verified: canRest/canReassign mirror the sim exactly (idle only, display-only), restStaff/setPost results go to the status line, and a rejected setPost reverts the select even when focused. The post select and Rest use aria-disabled plus a title, with no native disabled. Zero mutations for identical/deep-cloned 40-staff snapshots (the reviewer probed running, paused and empty-queue cases). The setCosts contract is documented in index.ts and the Finnish fixes are in. Reviewer fix: QueuePanel Admit title now gives a reason when disabled (panels.reason.state / panels.queue.empty) rather than always the hint. Follow-up: T-025 must call setCosts with modified costs.
+- review-1: (FAIL, 2026-11-27) Command payloads, policy sort, glyph+number acuity, focus-keeping row reuse, Finnish incl. "Kiireetön" and 40-staff in-place patching are good; tests and check:layers pass. Fix before re-review:
+  1. `src/ui/panels/viewModel.ts` `canRest`/`canReassign` duplicate a sim rule and disagree with it: `staffing/module.ts:84` rejects `setPost`/`restStaff` unless `state === 'idle'`, but the UI enables Rest and the post select for `busy`/`moving`. Clicking Rest on a busy, tired nurse (the usual case) silently does nothing. Expected: do not re-implement the rule (or mirror exactly `idle` and note it as display-only), and in every case surface the `CommandResult` of `restStaff`/`setPost` in a status line like the queue/actions panels (`StaffPanel.ts` ~L95 and ~L99 ignore the return value). On a failed `setPost`, revert the select to `s.post` right away (`StaffPanel.ts` patch only resets it when it is not focused, so a focused rejected select keeps showing the wrong post).
+  2. Accessibility: the post `<select>` uses native `disabled` (`StaffPanel.ts` patch, `e.post.disabled = ...`), which removes it from the tab order and gives no reason. The Rest button gets `aria-disabled` with no reason (`setEnabled(e.rest, ...)` without a reason). Expected: `aria-disabled` plus a `title`/visible reason on both, still focusable, with the change/click ignored when disabled.
+  3. Hot path: an identical snapshot still causes 4 DOM writes per `update` (MutationObserver probe). `QueuePanel.update` calls `setEnabled(this.admit, ..., hint)` (which sets `title` to `''` when enabled) and then `setAttr(title, hint)`, so the title toggles twice every frame. `this.empty.hidden = ...` in QueuePanel and StaffPanel writes the attribute every frame. Expected: one `title` write (hint when enabled, a real reason such as `panels.queue.empty` / `panels.reason.state` when disabled) and `if (empty.hidden !== x) empty.hidden = x`. Add a DOM test that asserts zero mutations for an identical 40-staff snapshot.
+  4. Minor: call-in cost/affordability uses the base `callInCostByRole`, but the sim charges `callInPrice` (x `callInCostMult`). Document that T-025 must feed modified costs via `setCosts`, or flag the need for a snapshot field. Finnish polish: `panels.inspector.staff` 'Hoitajat' should be 'Henkilökunta' (doctors are included), `panels.inspector.state` 'Tekeminen' should be 'Tilanne', `panels.inspector.occupant` 'Käyttäjä' should be 'Potilas', and `panels.staff.temporary` 'Keikka' should be 'Sijainen'.
 - acceptance:
-  - [ ] Left panel: the waiting list (acuity icon, condition, stability bar, wait), sorted by policy, with click-to-select and an **Admit** button (also hotkey A and Tab to cycle), and a policy selector
-  - [ ] Right panel: staff roster with a post toggle (Emergency/Ward, extended by the zones that exist in the snapshot), fatigue bar, and a Rest button. Actions: Order supplies (+1 batch), Call in doctor/nurse, with costs shown and disabled when unaffordable
-  - [ ] Inspector shows the selected patient/staff/slot details
-  - [ ] Pure view-model functions (sort, enable/disable rules, grouping) have tests. Every control is reachable with the keyboard
+  - [x] Left panel: the waiting list (acuity icon, condition, stability bar, wait), sorted by policy, with click-to-select and an **Admit** button (also hotkey A and Tab to cycle), and a policy selector
+  - [x] Right panel: staff roster with a post toggle (Emergency/Ward, extended by the zones that exist in the snapshot), fatigue bar, and a Rest button. Actions: Order supplies (+1 batch), Call in doctor/nurse, with costs shown and disabled when unaffordable
+  - [x] Inspector shows the selected patient/staff/slot details
+  - [x] Pure view-model functions (sort, enable/disable rules, grouping) have tests. Every control is reachable with the keyboard
 
 ### T-023: Menus, day summary and victory
 - owner: ui-audio-dev
-- status: todo
+- status: done
 - depends: T-006
 - files: src/ui/menus/**, src/ui/i18n/strings/menus.ts, tests/ui/menus/**
 - interfaces: IUi.showScreen, UiApi (`newGame({seed, hospitalName})`, `saves`, `playTimeMin`)
 - acceptance:
-  - [ ] Main menu: New game with seed field and a **hospital name** field (max 32 characters, trimmed, empty uses the localised default "Kaupunginsairaala" / "City Hospital", confirmed by the user), **Continue** button (enabled when `saves.list()` is non-empty, shows hospital name, day and play time of the newest save), language switch, the Helsinki league goal in one sentence
-  - [ ] Pause (with **Save game** to a chosen manual slot via `saves.saveNow`, showing overwrite confirmation), Day summary (treated/died/walked out/income/costs/net, league rank and rank change, total play time, **Next day** button dispatching `startNextDay`), Game over (cause, stats, final rank, **Load last autosave**, Retry/Menu)
-  - [ ] **Victory** screen: shown on `showScreen('victory', data)` with the final league table (simple list: rank, name, score), day, rounds at #1 and **real play time**, and **Continue (endless)** dispatching `continueEndless` or Main menu
-  - [ ] Focus is trapped within the overlay and Esc resumes pause. All text via i18n (strings in `strings/menus.ts` with both `en` and `fi`)
-  - [ ] View-model tests for the summary (net, avg wait formatting, hospital name sanitising) and for the Continue label. The full slot list screen is T-077
+  - [x] Main menu: New game with seed field and a **hospital name** field (max 32 characters, trimmed, empty uses the localised default "Kaupunginsairaala" / "City Hospital", confirmed by the user), **Continue** button (enabled when `saves.list()` is non-empty, shows hospital name, day and play time of the newest save), language switch, the Helsinki league goal in one sentence
+  - [x] Pause (with **Save game** to a chosen manual slot via `saves.saveNow`, showing overwrite confirmation), Day summary (treated/died/walked out/income/costs/net, league rank and rank change, total play time, **Next day** button dispatching `startNextDay`), Game over (cause, stats, final rank, **Load last autosave**, Retry/Menu)
+  - [x] **Victory** screen: shown on `showScreen('victory', data)` with the final league table (simple list: rank, name, score), day, rounds at #1 and **real play time**, and **Continue (endless)** dispatching `continueEndless` or Main menu
+  - [x] Focus is trapped within the overlay and Esc resumes pause. All text via i18n (strings in `strings/menus.ts` with both `en` and `fi`)
+  - [x] View-model tests for the summary (net, avg wait formatting, hospital name sanitising) and for the Continue label. The full slot list screen is T-077
+- review: PASS (QA). 171 ui+config tests, check:layers OK. View-only (all actions via UiApi intents). Reviewer fixes: fi strings `menu.hospitalName.hint`, `menu.day.walkedOut` ("Poistuneet hoitamatta"), `menu.save.fail`. T-025 notes: `clear()` does not restore focus (focus the canvas host/top bar after resume/startNextDay); menu focus trap pulls focus out of the league dialog if both are open (see T-029 review).
 
 ### T-024: Audio cues wired and mixed
 - owner: ui-audio-dev
-- status: todo
+- status: done
 - depends: T-009
 - files: src/audio/**, tests/audio/**
 - interfaces: IAudio
+- review: (PASS, 2026-11-27) 30/30 audio tests pass. Arrival max 1 per 2 s, alarm (acuity 1) breaks through the shared group but not vice versa, death/discharge bursts throttled, stolen voices stop and disconnect, blocked ctor/rejected resume stay silent and retry, and the settings store survives throw/corrupt. The reviewer fixed: `backend.ts` noise BiquadFilter was not disconnected on finish/stop (5 nodes created, 4 disconnected), and `manager.ts` constructor turned a corrupt non-number stored volume into 0 (silent); it now keeps the default.
 - acceptance:
-  - [ ] Cue designs tuned (distinct pitch/rhythm for arrival, alarm, discharge, death, supplies low, collapse, rank up, rank down, victory), with throttling (max 1 arrival cue per 2 s)
-  - [ ] Volume buses persisted via ISettings (localStorage wrapper in `src/audio/settingsStore.ts`)
-  - [ ] Unit test for throttling with a fake clock
+  - [x] Cue designs tuned (distinct pitch/rhythm for arrival, alarm, discharge, death, supplies low, collapse, rank up, rank down, victory), with throttling (max 1 arrival cue per 2 s)
+  - [x] Volume buses persisted via ISettings (localStorage wrapper in `src/audio/settingsStore.ts`)
+  - [x] Unit test for throttling with a fake clock
 
 ### T-025: M1 integration: full loop wired and playable
 - owner: engine-dev
-- status: todo
-- depends: T-017, T-018, T-019, T-020, T-021, T-022, T-023, T-024, T-026, T-028, T-029, T-036, T-008
+- status: review
+- depends: T-017, T-018, T-019, T-020, T-021, T-022, T-023, T-024, T-026, T-028, T-029, T-036, T-008, T-081
 - files: src/app/**, src/main.ts, scripts/smoke/**, scripts/sim-report.mjs, tests/app/**
 - interfaces: all
 - acceptance:
-  - [ ] Menu starts a new game (seed and hospital name passed to `SimFactory.create`), and the full loop is playable in the isometric view. Renderer pick events feed `ui.setSelection`. Sim events feed audio, the renderer VFX and the log
-  - [ ] Day end shows the summary (with league rank) and pauses. Collapse shows Game over. `won` shows Victory, **Continue** resumes endless play. Retry works, with the state fully reset
-  - [ ] **Save/load wiring** (`src/app/saveHooks.ts`) using T-036: autosave into the 3-slot ring at each day end, on tab hide and every 5 real minutes while playing, a milestone save on `tierUnlocked`, manual save from Pause, Continue loads the newest save, Game over offers the last autosave. Real play time is tracked (Playing state only) and stored in the envelope. After load the HUD, league, renderer and audio show the restored state with no console errors
-  - [ ] Language switch works live in menus, HUD, panels, league and the room labels in the canvas, and persists after reload. `tests/app/i18nCoverage.test.ts` fails if any config `nameKey`/`labelKey`/`descriptionKey` is missing in `en` or `fi`
-  - [ ] `npm run smoke` plays 2 days with a scripted command list via `window.__game`, saves, reloads the page, continues and checks the day and funds match, and screenshots menu, mid-day (iso view), league panel, day summary and game over (forced via an idle run), in `?lang=en` and once in `?lang=fi`. No console errors
-  - [ ] `npm run sim:report -- --seed N --days D` prints a per-day stats table with league rank using SaneBot (run via vite-node)
-  - [ ] CLAUDE.md Commands updated with `sim:report`
+  - [x] Menu starts a new game (seed and hospital name passed to `SimFactory.create`), and the full loop is playable in the isometric view. Renderer pick events feed `ui.setSelection`. Sim events feed audio, the renderer VFX and the log
+  - [x] Day end shows the summary (with league rank) and pauses. Collapse shows Game over. `won` shows Victory, **Continue** resumes endless play. Retry works, with the state fully reset
+  - [x] **Save/load wiring** (`src/app/saveHooks.ts`) using T-036: autosave into the 3-slot ring at each day end, on tab hide and every 5 real minutes while playing, a milestone save on `tierUnlocked`, manual save from Pause, Continue loads the newest save, Game over offers the last autosave. Real play time is tracked (Playing state only) and stored in the envelope. After load the HUD, league, renderer and audio show the restored state with no console errors
+  - [x] Language switch works live in menus, HUD, panels, league and the room labels in the canvas, and persists after reload. `tests/app/i18nCoverage.test.ts` fails if any config `nameKey`/`labelKey`/`descriptionKey` is missing in `en` or `fi`
+  - [x] `npm run smoke` plays 2 days with a scripted command list via `window.__game`, saves, reloads the page, continues and checks the day and funds match, and screenshots menu, mid-day (iso view), league panel, day summary and game over (forced via an idle run), in `?lang=en` and once in `?lang=fi`. No console errors
+  - [x] The smoke run prints a perf line from the renderer stats hook (T-019): average FPS and draw calls at mid-day, as information (no failure threshold until T-054)
+  - [x] `npm run sim:report -- --seed N --days D` prints a per-day stats table with league rank using SaneBot (run via vite-node)
+  - [ ] CLAUDE.md Commands updated with `sim:report` (outside T-025 files: orchestrator to add the line given in the report)
 - notes: also the milestone gate for the reviewer: a human can play Day 1-10, understand the loop, see their rank in the league, switch between Finnish and English, close the tab and resume. A true win is not expected in M1 (tier 1 only), the win flow is covered by the T-018 override test.
 
 ### T-026: Isometric camera: pan, zoom, fit
 - owner: graphics-dev
-- status: todo
+- status: done
+- review: PASS on re-review (2026-11-27). Fix 1: `onPointerTap` picks only for button 0 and when the pointer moved 4 px or less (Math.hypot, no allocation). A Playwright probe confirmed that right-drag, middle-click, a 30 px left drag and pointer-up outside the window all keep the selection, a left tap on empty space clears it, and a touch tap selects. Fix 2: `cameraView()` writes a reused object, and the plan rect is cached in buildStatic, which runs on tier change. Arrow keys only and no F binding, per DECISIONS. The acceptance text "WASD/arrows" is superseded by that decision.
+- earlier review: FAIL (2026-11-27). Camera maths, tests, listeners and screenshots are all good. The remaining problems are in the T-026 wiring in PixiRenderer.ts, so they need coordinating with T-019, which is editing that file now.
+  1. src/graphics/PixiRenderer.ts:90 `onPointerTap` picks on every button. Pixi v8 dispatches `pointertap` for right and middle buttons too (node_modules/pixi.js/lib/events/EventBoundary.mjs:621). So each right or middle drag pan ends with handleTap at the release point, and App.ts:105 then calls select(hit or null). Panning changes or clears the selection. Fix: read `ev.button` and return unless it is 0 (left only). Also skip the tap if the pointer moved more than a few px since pointerdown. Add a test or smoke check: select a patient, right-drag pan, and confirm the selection is kept.
+  2. Minor: src/graphics/PixiRenderer.ts:284 `cameraView()` says it is a "reused object" but calls planScreenRect each time, which allocates a new rect plus a `pts` array and `s`. clamp() calls it on every panBy, so it allocates every frame while a key pan is held. Fix: cache the rect in buildStatic(tier) and in the bounds change, and have cameraView() only write hostW and hostH.
+  Note, not blocking: F is handled twice. CameraController.onKeyDown does fitToView, and the UI keymap does resetCamera, which runs refit plus render. Both are idempotent, so this is harmless, but one owner should handle it. Prefer the UI keymap and remove `k === 'f'` from the camera.
 - depends: T-005
 - files: src/graphics/camera/**, tests/graphics/camera/**
 - interfaces: ICameraController stub from T-005, `IRenderer.resetCamera`, `RenderConfig` zoom/pan keys
 - acceptance:
-  - [ ] Wheel zoom centred on the cursor within `[zoomMin, zoomMax]` (0.35 to 2), drag-pan with right or middle mouse, WASD/arrows pan at `panSpeedPxPerSec` (ignored while a text input has focus), F or `resetCamera()` fits the plan to the host
-  - [ ] Pan is clamped so that the plan always stays at least partly in view. Pure functions (`zoomAt`, `clampPan`, `fitToView`) have unit tests, including the cursor-anchored zoom invariant (the world point under the cursor does not move). Plan bounds are an input (they grow with tier)
-  - [ ] Replaces the T-005 stub. Picking and VFX positions stay correct (they use the world container transform), checked by a test of `screenToWorld` through a camera transform
-  - [ ] Smoke screenshot at zoom 0.5, 1 and 2 shows no clipping artefacts
+  - [x] Wheel zoom centred on the cursor within `[zoomMin, zoomMax]` (0.35 to 2), drag-pan with right or middle mouse, WASD/arrows pan at `panSpeedPxPerSec` (ignored while a text input has focus), F or `resetCamera()` fits the plan to the host
+  - [x] Pan is clamped so that the plan always stays at least partly in view. Pure functions (`zoomAt`, `clampPan`, `fitToView`) have unit tests, including the cursor-anchored zoom invariant (the world point under the cursor does not move). Plan bounds are an input (they grow with tier)
+  - [x] Replaces the T-005 stub. Picking and VFX positions stay correct (they use the world container transform), checked by a test of `screenToWorld` through a camera transform
+  - [x] Smoke screenshot at zoom 0.5, 1 and 2 shows no clipping artefacts
 - notes: left click is reserved for picking, so panning must not use it.
 
 ### T-027: Market core: metrics, rivals with stages, league and win tracker
 - owner: gameplay-dev
-- status: todo
+- status: done
 - depends: T-007, T-010
 - files: src/gameplay/sim/market/score/**, src/gameplay/sim/market/rivals/**, src/gameplay/sim/market/league/**, tests/sim/market/score/**, tests/sim/market/rivals/**, tests/sim/market/league/**
 - interfaces: MarketConfig, RivalConfig, Metrics, LeagueEntry (ARCHITECTURE.md section 5, 6b)
 - acceptance:
-  - [ ] `score/`: `computePlayerMetrics(input, cfg)` implements the five formulas of GDD 4.8 (tests with hand-built inputs: perfect, empty window gives neutral values, deaths lower quality, debt-edge funds lower finance, finance uses the per-tier `fundsTarget` and `dailyNetRef`), and `compositeScore`
-  - [ ] `rivals/`: `initRivals(cfg)`, `activeStage(rival, day)`, `stepRivals(states, cfg, rng, ctx)` per GDD 4.8 (drift from the active stage, mean reversion, noise from a forked stream, floors/stage ceilings, global ceiling 92, two-way mild catch-up, adapt bonus from stage 4). Same seed gives the same table after 200 days. A fixed number of RNG draws per rival per day (5), regardless of the player, stage or strategy (test: different `playerScore`/`playerMetrics` inputs leave the noise sequence identical)
-  - [ ] `league/`: `rankLeague(entries)` with stable tie-breaks and `prevRank`, and `WinTracker` (rank 1 increments, otherwise resets, respects `minDayForWin` and `minWinScore`, fires once, state is serialisable)
-  - [ ] Sanity test with the real `config/market.json` and `rivals.json`: rivals alone (no player) stay within floors/ceilings for **250 days** and none exceeds 92. A multi-stage fixture config tests that a stage change at its `fromDay` changes the drift and the ceiling
-  - [ ] Pure TypeScript, no `Math.random`/`Date`, imports only contracts and `engine/core` rng
+  - [x] `score/`: `computePlayerMetrics(input, cfg)` implements the five formulas of GDD 4.8 (tests with hand-built inputs: perfect, empty window gives neutral values, deaths lower quality, debt-edge funds lower finance, finance uses the per-tier `fundsTarget` and `dailyNetRef`), and `compositeScore`
+  - [x] `rivals/`: `initRivals(cfg)`, `activeStage(rival, day)`, `stepRivals(states, cfg, rng, ctx)` per GDD 4.8 (drift from the active stage, mean reversion, noise from a forked stream, floors/stage ceilings, global ceiling 92, two-way mild catch-up, adapt bonus from stage 4). Same seed gives the same table after 200 days. A fixed number of RNG draws per rival per day (5), regardless of the player, stage or strategy (test: different `playerScore`/`playerMetrics` inputs leave the noise sequence identical)
+  - [x] `league/`: `rankLeague(entries)` with stable tie-breaks and `prevRank`, and `WinTracker` (rank 1 increments, otherwise resets, respects `minDayForWin` and `minWinScore`, fires once, state is serialisable)
+  - [x] Sanity test with the real `config/market.json` and `rivals.json`: rivals alone (no player) stay within floors/ceilings for **250 days** and none exceeds 92. A multi-stage fixture config tests that a stage change at its `fromDay` changes the drift and the ceiling
+  - [x] Pure TypeScript, no `Math.random`/`Date`, imports only contracts and `engine/core` rng
 - notes: no dependency on the other sim modules. T-028 wires it into the pipeline as `market/module.ts` (order 90). T-038 adds the remaining rivals and stages as data, so this task must already support N rivals and N stages.
 
 ### T-028: Market integration into the simulation
 - owner: gameplay-dev
-- status: todo
+- status: done
 - depends: T-017, T-027
 - files: src/gameplay/sim/market/module.ts, src/gameplay/sim/market/state.ts, src/gameplay/sim/core/**, src/gameplay/sim/index.ts, tests/sim/integration/**
 - interfaces: ISimulation, `MarketSnapshot`, `continueEndless`, `SimEvent` market variants (ARCHITECTURE.md section 6b)
 - acceptance:
-  - [ ] Per tick the market module samples staff fatigue (running average and exhausted share). At each day rollover it builds `PlayerMetricsInput` from the rolling window of `DayStats` (`windowDays` 7, ring of `historyDays`), funds (minus loans), reputation and the samples, steps the rivals with the current day, ranks the league, and emits `leagueUpdated` and `rankChanged`
-  - [ ] Every `roundDays` (7) days it runs the round end: `roundEnded` event, `WinTracker.onRoundEnd`. On win it sets `status = 'won'`, emits `won`, and the sim ignores game logic steps until `continueEndless` (status back to `running`, `hasWon = true`, no second win)
-  - [ ] `getSnapshot().market` is complete (league sorted, weights, `daysToRoundEnd`, `roundsAtTop`, `hasWon`), `hospitalName` is set from `SimOptions`
-  - [ ] `serialize`/`restore` include market state (rivals with stage index, round, tracker, day history). Determinism test over 14 days with a command log is identical, including the league table. Full-sim step benchmark still under the T-017 bound
-  - [ ] The `dispatch` of `continueEndless` outside the `won` state returns `{ok:false, reason:'invalidState'}`
+  - [x] Per tick the market module samples staff fatigue (running average and exhausted share). At each day rollover it builds `PlayerMetricsInput` from the rolling window of `DayStats` (`windowDays` 7, ring of `historyDays`), funds (minus loans), reputation and the samples, steps the rivals with the current day, ranks the league, and emits `leagueUpdated` and `rankChanged`
+  - [x] Every `roundDays` (7) days it runs the round end: `roundEnded` event, `WinTracker.onRoundEnd`. On win it sets `status = 'won'`, emits `won`, and the sim ignores game logic steps until `continueEndless` (status back to `running`, `hasWon = true`, no second win)
+  - [x] `getSnapshot().market` is complete (league sorted, weights, `daysToRoundEnd`, `roundsAtTop`, `hasWon`), `hospitalName` is set from `SimOptions`
+  - [x] `serialize`/`restore` include market state (rivals with stage index, round, tracker, day history). Determinism test over 14 days with a command log is identical, including the league table. Full-sim step benchmark still under the T-017 bound
+  - [x] The `dispatch` of `continueEndless` outside the `won` state returns `{ok:false, reason:'invalidState'}`
+- review: PASS (QA). I verified: the round ends on the ended day (day % roundDays before day++), roundEnded is emitted before won, and won fires once. Status goes to won without awaitingNextDay, and continueEndless leads to hasWon with no second win. RNG is the `market` fork with 5 draws per rival. The restore test runs with trailDays > 0 for more than 7 days, so the trail easing is exercised. prevRank survives a restore through ext ranks/prevRanks. Notes: (1) after continueEndless the sim resumes straight into the next day with no day-end pause, so T-025 should show the winning day's summary from `dayEnded`. (2) There are hardcoded fallback colours `#5b8fb9` and `#888888` (module.ts:22,47), used only if config lacks the entry. (3) Integration `bounded state` (integration.test.ts:168) has no timeout and runs 4 s alone, so it timed out once under parallel load; add `, 30000`. (4) Wellbeing sampling allocates per sample (`staff.map`, the Set in exhaustedCount) every 20 ticks. This is minor.
 
 ### T-029: League table UI and rank badge
 - owner: ui-audio-dev
-- status: todo
+- status: done
 - depends: T-006
 - files: src/ui/league/**, src/ui/i18n/strings/league.ts, src/ui/i18n/strings/rivals.ts, tests/ui/league/**
 - interfaces: MarketSnapshot, LeagueEntry, `Translate`
 - acceptance:
-  - [ ] Top bar **rank badge** (for example "#2 / 3", with an arrow for the last change) mounted into the T-006 slot, opening the league panel (click or key L, Esc closes, focus trapped)
-  - [ ] League panel: rows sorted by rank with name, composite score, five metric bars (the player's row highlighted, rival colour swatch from config), rank-change arrow plus text (not colour alone), "rounds at #1: n / N" and "next round in D days". The weights line shows how the score is built, and each metric header has a tooltip explaining it (both languages)
-  - [ ] Rival blurbs (`rival.<id>.desc`) for the M1 rivals live in `strings/rivals.ts` (T-038 appends the others), metric names/explanations and the panel text in `strings/league.ts`, both `en` and `fi`. Rival and hospital names are not translated
-  - [ ] Pure view-model functions (`toLeagueRows`, rank delta, progress text) have tests with mock snapshots, including 3 and 6 rivals and a tie
-  - [ ] No real brand colours or logos: swatches come from config only
+  - [x] Top bar **rank badge** (for example "#2 / 3", with an arrow for the last change) mounted into the T-006 slot, opening the league panel (click or key L, Esc closes, focus trapped)
+  - [x] League panel: rows sorted by rank with name, composite score, five metric bars (the player's row highlighted, rival colour swatch from config), rank-change arrow plus text (not colour alone), "rounds at #1: n / N" and "next round in D days". The weights line shows how the score is built, and each metric header has a tooltip explaining it (both languages)
+  - [x] Rival blurbs (`rival.<id>.desc`) for the M1 rivals live in `strings/rivals.ts` (T-038 appends the others), metric names/explanations and the panel text in `strings/league.ts`, both `en` and `fi`. Rival and hospital names are not translated
+  - [x] Pure view-model functions (`toLeagueRows`, rank delta, progress text) have tests with mock snapshots, including 3 and 6 rivals and a tie
+  - [x] No real brand colours or logos: swatches come from config only
+- review: PASS (QA). Real `<table>` with `aria-sort` on sortable headers, arrow plus text for rank change, signature check skips DOM work on identical snapshots (tested). Key L is the keymap `toggleLeague` intent, T-025 must route it to `LeagueUi.toggle()`. Reviewer fixes: moved shared mocks to `tests/ui/league/fixtures.ts` (leagueModel tests no longer run twice), fi `league.badge.tied` ("jaettu sija"), `league.metric.finance.tip`. T-025 notes: close the league on every non-null `showScreen` and ignore `toggleLeague` while a menu screen is up; otherwise the menu trap steals focus from the league (verified in happy-dom) and the league sits beneath the menu modal (later DOM sibling wins in `.slot-overlay`). Esc order itself is safe: the league capture listener closes it first, the next Esc resumes.
 
 ### T-036: Save/load core: versioned envelope, slots, migrations
 - owner: engine-dev
-- status: todo
+- status: done
 - depends: T-002, T-003, T-007
 - files: src/engine/save/**, tests/engine/save/**
 - interfaces: ISimulation.serialize, SimFactory.restore, `SaveEnvelope`, `ISaveStore` (ARCHITECTURE.md section 5)
 - acceptance:
-  - [ ] `LocalSaveStore` implements `ISaveStore` over an injectable `Storage` (mock in tests): slots `auto-0..2`, `manual-1..5`, `milestone-0..2`, an index key written after the data (so a failed write never corrupts the index), `list()` with `SaveSummary` (size, compatibility), `newest()`, `delete`. Quota and unavailable-storage errors return `{ok:false, reason}` and never throw
-  - [ ] `makeEnvelope(sim, meta)` builds the envelope (`saveVersion`, `simVersion`, `contentHash`, `createdAtIso` supplied by the caller, `playTimeMin`, label from the snapshot). `readAndMigrate(text)` runs a migration chain (`migrations[n]`) from older `saveVersion`, rejects `tooNew`, `corrupt` (invalid JSON or missing fields) and `migrationFailed` safely. `nextAutosaveSlot(store)` rotates the ring
-  - [ ] Round-trip test through a mock storage with a stub `ISimulation`: hospital name, day, playTimeMin, `hasWon` label. A committed fixture `tests/engine/save/fixtures/v1.json` loads. A test fails when `SAVE_VERSION` is unchanged but the envelope shape differs from the fixture's key tree
-  - [ ] Language and volume are not part of the save (test that the envelope has no settings keys)
-  - [ ] Note in the report how the real-sim restore equivalence is checked: it is covered by T-017 (restore mid-run) and T-028 (including market state), and T-025 smoke (reload and continue)
+  - [x] `LocalSaveStore` implements `ISaveStore` over an injectable `Storage` (mock in tests): slots `auto-0..2`, `manual-1..5`, `milestone-0..2`, an index key written after the data (so a failed write never corrupts the index), `list()` with `SaveSummary` (size, compatibility), `newest()`, `delete`. Quota and unavailable-storage errors return `{ok:false, reason}` and never throw
+  - [x] `makeEnvelope(sim, meta)` builds the envelope (`saveVersion`, `simVersion`, `contentHash`, `createdAtIso` supplied by the caller, `playTimeMin`, label from the snapshot). `readAndMigrate(text)` runs a migration chain (`migrations[n]`) from older `saveVersion`, rejects `tooNew`, `corrupt` (invalid JSON or missing fields) and `migrationFailed` safely. `nextAutosaveSlot(store)` rotates the ring
+  - [x] Round-trip test through a mock storage with a stub `ISimulation`: hospital name, day, playTimeMin, `hasWon` label. A committed fixture `tests/engine/save/fixtures/v1.json` loads. A test fails when `SAVE_VERSION` is unchanged but the envelope shape differs from the fixture's key tree
+  - [x] Language and volume are not part of the save (test that the envelope has no settings keys)
+  - [x] Note in the report how the real-sim restore equivalence is checked: it is covered by T-017 (restore mid-run) and T-028 (including market state), and T-025 smoke (reload and continue)
+- review: PASS (QA). Adversarial load, quota mid-write, index rollback, ring rotation and real SimRestoreError mapping verified. Reviewer fix: `readIndex` now also validates each index entry (rebuilds from slot data instead of returning summaries with undefined fields).
 - notes: pure TS, no DOM except `Storage` type. Wiring into the app is T-025. Export/import, quota messaging and fixture upkeep are T-076.
+
+### T-079: Contract delta: strainLevel and renderer position config
+- owner: engine-dev
+- status: done
+- depends: T-002, T-008, T-080
+- files: src/engine/contracts/snapshot.ts, src/engine/contracts/types.ts, src/engine/contracts/config.ts, src/engine/contracts/contracts.test.ts, src/engine/config/**, tests/engine/config/**, config/render.json, src/gameplay/sim/core/snapshot.ts, tests/sim/config/render*.test.ts
+- interfaces: WorldSnapshot, RenderConfig (ARCHITECTURE.md sections 5 and 6c)
+- acceptance:
+  - [x] `type StrainLevel = 'ok' | 'warn' | 'critical'` exported from contracts; `WorldSnapshot.strainLevel: StrainLevel` added (readonly like the rest). The sim core's empty snapshot sets `'ok'`. Typecheck and all tests still pass (the T-006 `StrainLevel` type in `src/ui/shell/hudModel.ts` is left alone, T-021 replaces it)
+  - [x] `RenderConfig` gains `postWaypoints: Record<Zone, string>` (waypoint ids), `restWaypoint: string`, `corridorWaypoints: string[]`, `walkSpeedMps: number` (metres per real second, JSDoc units), and `config/render.json` gets tier 1 values (emergency to `wp-emergency`, ward to `wp-ward`, the other zones to the nearest existing waypoint for now, `restWaypoint` `wp-staff-room`, corridor `wp-corridor-w`, `wp-corridor-mid`, `wp-corridor-e`, `walkSpeedMps` about 4)
+  - [x] A test checks that every `postWaypoints` value, `restWaypoint` and `corridorWaypoints` entry is an id in `config/layout.json` waypoints
+  - [x] No other contract is changed. Report the diff in two lines for the planner
+  - [x] The T-008 loader schema accepts the four new `render.json` keys (required, since `render.json` is updated in the same task), with a loader test
+- notes: small and fast, it only unblocks T-016, T-019 and T-021. It waits for T-008 (the loader schema is edited there) and for T-080 (both edit `src/gameplay/sim/core/**`; the one-line change in `core/snapshot.ts` must not collide).
+
+### T-080: Sim core hardening before the M1 modules
+- owner: gameplay-dev
+- status: done
+- depends: T-007
+- files: src/gameplay/sim/core/**, tests/sim/core/**
+- interfaces: ModuleContext, SimRestoreError, `setModifierSource`/`clearModifierSource` (ARCHITECTURE.md section 6)
+- acceptance:
+  - [x] `Simulation` reuses **one `ModuleContext` object per module** (allocated at construction) and only updates `tick` and `isDayEnd` each call, instead of allocating per module per tick. A test (or micro benchmark) shows no per-tick `ModuleContext` allocation, and the 5000-tick determinism and save/restore tests are unchanged. The `module.ts` JSDoc says modules must not retain `ctx`
+  - [x] `restore` shape-checks every record it reads (patients, staff, slots, queue, modifiers, market state and ext blocks that the core knows about) and raises `SimRestoreError('corrupt')` with the path for a malformed record (wrong type, missing field, NaN), never a TypeError later. Tests with malformed fixtures for each record type, plus the existing `tooNew`, `unknownId` and `migrationFailed` cases still pass
+  - [x] A guard test (grep-style, like the no-`Math.random` test) fails if any file under `src/gameplay/sim/**` other than `core/modifiers.ts` writes to the modifier table directly (it must go through `setModifierSource`/`clearModifierSource`), and a test fails if a `module.ts` reads `getMod`/`tierConfig` at top level (import-cycle rule), where this can be checked cheaply
+  - [ ] Optional if trivial: the rafScheduler closure-per-frame noted in the T-003 review is fixed in `src/engine/core` only if the files do not overlap with other running tasks (otherwise leave it)
+- notes: dispatch this first among the M1-A sim tasks. Its files are disjoint from the module tasks (`arrivals/`, `patients/`, `staffing/`, `strain/`, `market/score|rivals|league`).
+
+### T-081: Tooling, config guards and tierRateMult removal
+- owner: engine-dev
+- status: done
+- depends: T-008, T-079
+- files: scripts/smoke/smoke.mjs, scripts/check-layers.mjs, src/engine/config/**, tests/engine/config/**, src/engine/contracts/config.ts, config/arrivals.json, tests/sim/config/**
+- interfaces: ARCHITECTURE.md sections 4, 6c, 8
+- acceptance:
+  - [x] `smoke.mjs` prints the preview server's captured stdout and stderr when the run fails (and drains the pipes so the child cannot block)
+  - [x] `check-layers` handles trailing comments on import lines (for example `import x from 'a'; // note`) and block comments, with tests (a fixture string test) for both. Decide and implement import rules for `src/engine`: `src/engine/**` may not import from `gameplay`, `graphics`, `ui`, `audio` or `app` (it is the base layer, contracts included). Record the rule in the CLAUDE.md layer notes if present
+  - [x] Config loader guard: every layout slot, room corner and waypoint satisfies `x + y <= 128` metres (the `depthKey` packing limit), and every `RenderConfig.postWaypoints`, `restWaypoint` and `corridorWaypoints` entry resolves to a layout waypoint. Clear error with file and key. Tests for both failures
+  - [x] `ArrivalConfig.tierRateMult` is removed from the contract, from `config/arrivals.json` and from the loader and T-010 tests (no module may read it; `TierConfig.arrivalMult` is the only tier multiplier). `npm run typecheck`, `npm test` and `npm run check:layers` pass
+- notes: must finish before T-025, which owns `scripts/smoke/**` afterwards. Does not overlap with M1-A tasks (T-011 reads `tierConfig`, never `tierRateMult`).
+- review: PASS (2026-11-27). Follow-ups: (1) depth guard errors for content-pack points report `layout.json` with merged indices, not the pack file; (2) `stripComments` has no regex-literal awareness, so `/[/*]/` gives a false negative (no such case in src today); (3) stale `tierRateMult` comment at `src/gameplay/sim/arrivals/module.ts:6`.
+
+### T-082: UI DOM tests and Finnish wording fixes
+- owner: ui-audio-dev
+- status: done
+- depends: T-021
+- files: tests/ui/shell/dom/**, src/ui/i18n/strings/world.ts
+- interfaces: IUi, `DomUi`, `TopBar`
+- acceptance:
+  - [x] DOM tests with `// @vitest-environment happy-dom` for `DomUi` (mount creates all slots, update renders the snapshot, language switch re-renders, `showScreen` toggles the overlay, dispose removes listeners and nodes) and `TopBar` (values, strain level class from `snapshot.strainLevel`, speed buttons call `dispatch(setSpeed)`, FI/EN switch). The default test environment stays `node`
+  - [x] Finnish wording: `acuity.3` becomes "Kiireetön" (en "Non-urgent") in `world.ts`, and any other string that shows "standard" as the acuity 3 name follows. Parity test still passes
+- notes: `role.technician` is revisited in T-062 when technicians are defined, not here.
+- review: PASS. Reviewer added a DomUi speed-button click to `dispatch(setSpeed)` test (TopBar test only covered `onSpeed`).
 
 ## M2 Progression systems and tiers 1-3 content (to about Day 75)
 
@@ -538,6 +627,7 @@ T-061 (needs T-031, T-062, T-064), T-066 (needs T-032, T-062). Then T-037 closes
 - acceptance:
   - [ ] CI-short: GrowthBot survives 30 days on 3 seeds, IdleBot collapses by Day 4, no economy runaway (funds below 30 days of costs at Day 30), both sides of the market floors hold
   - [ ] Long: GrowthBot reaches tier 2 at Day 10-19 and tier 3 at Day 35-48 on at least 4 of 5 seeds and survives to Day 80. A SaneBot with no purchases never reaches tier 2 by Day 60 (progression matters)
+  - [ ] **Economy shape (GDD 4.5)**: at every tier 1-3 a SaneBot nets a modest surplus per day (about 5 to 15 percent of that tier's daily costs, not the about 3,990 EUR/day measured at M0) and an IdleBot goes into debt within 3 days of start. A GrowthBot saves for the next unlock over several days instead of buying it the moment it unlocks. Recorded in the report as a per-tier net-per-day table
   - [ ] Finance arrays in `market.json` are not touched here (T-040). Tuning notes in the report for the planner
 
 ### T-038: Full rival roster and staged strategies
@@ -607,6 +697,7 @@ T-061 (needs T-031, T-062, T-064), T-066 (needs T-032, T-062). Then T-037 closes
   - [ ] Specialists and technicians can be hired (T-032 pool) with a specialty; steps requiring `{role: specialist, specialty: 'cardiac'}` only use matching staff (tests with a hand-made condition). Specialty ids come from `config/specialties.json` (cardiac, bone, internal, surgery, trauma) and are unlocked by upgrades
   - [ ] Posts for the new zones work with `setPost` (reassignment time as before) and the SaneBot/GrowthBot post-balancing behaviour (`behaviours/posts.ts`) covers all zones that have slots
   - [ ] A staff member with no matching work stays idle (no crash, no deadlock), and an alert `staffExhausted` still fires correctly. Specialty names in `strings/specialties.ts` (`en`, `fi`)
+  - [ ] Revisit `role.technician` (en and fi, check the current wording in `strings/world.ts`) once technicians are defined: pick a natural Finnish term for the role as built (for example "Teknikko" or "Röntgenhoitaja" depending on the duties) and update `world.ts` in this task
 
 ### T-064: Research programmes
 - owner: gameplay-dev
@@ -798,7 +889,8 @@ T-069 (needs T-063, T-064, T-067, T-068, T-034) and T-070 (needs T-063, T-067, T
 - interfaces: bots, `WinTracker`
 - acceptance:
   - [ ] **Win window**: GrowthBot wins (rank #1 for 3 consecutive weekly rounds, score at least 72) within **Day 140-220** on at least 4 of 5 seeds, median about Day 175. The balance report prints the real-hours equivalents: about 12-19 h at normal pace (5.2 min per day), 7.5-11.7 h fast, 15.6-24.6 h slow
-  - [ ] A SaneBot that never buys upgrades does not win by Day 260 on at least 4 of 5 seeds (progression matters). IdleBot collapses by Day 4 and never reaches rank 1
+  - [ ] A SaneBot that never buys upgrades does not win by Day 260 on at least 4 of 5 seeds (progression matters). IdleBot collapses by Day 4 (funds negative by the end of Day 3) and never reaches rank 1
+  - [ ] **Economy re-check at all six tiers**: the finance arrays (`fundsTargetByTier`, `dailyNetRefByTier`) are consistent with the net-per-day the bots actually earn per tier (the M0 tier 1 net of about 3,990 EUR/day must already have been brought down by T-018 and T-037; this task confirms tiers 4-6 do not drift back to runaway funds)
   - [ ] No rival ends above 92. At Day 60 and Day 120 the leader changes or the gap to the top is under 15 points on at least 3 seeds, so the table is not decided early. Player rank trend: last or fourth at Day 20, top three by Day 100 on at least 3 of 5 seeds
   - [ ] The `--assert` flag of the harness is enabled in CI-long and passes. Tuning notes (weights, rival drifts, finance arrays, window, audit days) are recorded in the report for the planner to log in DECISIONS.md. Open question 3 in GDD must be answered before this task is accepted
 
@@ -819,6 +911,7 @@ T-069 (needs T-063, T-064, T-067, T-068, T-034) and T-070 (needs T-063, T-067, T
 - files: src/audio/**
 - acceptance:
   - [ ] Soft ambient loop (synthesised or small file) with a gentle variation by tier so 15 hours do not feel flat, cue mixing review and mute-on-blur
+  - [ ] **Audio polish (T-009 review follow-ups)**: `IAudio.setVolume` gets a `ui` bus (contract change via the planner, or route the `click` cue to the sfx bus and document it); a stolen voice actually stops (the oscillator/noise source is stopped and disconnected, with a test using a fake context); `AudioContext` creation and `resume()` are wrapped in try/catch so a blocked or missing context degrades to `NullAudio` behaviour with no console error; listen-through in a browser during review
 
 ### T-052: Settings and accessibility
 - owner: ui-audio-dev
@@ -844,6 +937,7 @@ T-069 (needs T-063, T-064, T-067, T-068, T-034) and T-070 (needs T-063, T-067, T
 - depends: T-050
 - files: src/graphics/perf/**, tests/graphics/perf/**
 - acceptance:
+  - [ ] Uses the renderer stats hook from T-019 (draw calls, FPS) and turns it into a smoke-test budget check (under 200 draw calls, 60 FPS target noted as a profile, not a hard CI gate on swiftshader)
   - [ ] Camera pan/zoom already exists (T-026). This task measures and fixes rendering cost: culling of off-screen entities, baked floor and wall caches, depth-sort only when dirty. 60 FPS measured with 80 patients and 40 staff on the 72 x 40 plan in headless profile notes, under 200 draw calls
 
 ### T-055: Difficulty settings and final balance

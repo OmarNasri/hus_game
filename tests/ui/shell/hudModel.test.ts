@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { WorldSnapshot } from '../../../src/engine/contracts';
 import { createI18n } from '../../../src/ui/i18n';
-import { buildHud, hudSignature, sameSignature, strainLevel } from '../../../src/ui/shell/hudModel';
+import { buildHud, hudSignature, sameSignature } from '../../../src/ui/shell/hudModel';
 import { SLOT_NAMES, TOP_BAR_SLOT_NAMES } from '../../../src/ui/shell/slots';
 
 function snap(over: Partial<WorldSnapshot> = {}): WorldSnapshot {
   return {
     time: { day: 3, minuteOfDay: 485, ticksPerDay: 1440 }, speed: 1, hospitalName: 'Kaupunginsairaala',
-    funds: 1234, supplies: 40, reputation: 47.6, strain: 62, ...over,
+    funds: 1234, supplies: 40, reputation: 47.6, strain: 62, strainLevel: 'warn', collapseCountdownMin: null, ...over,
   } as WorldSnapshot;
 }
 
@@ -20,11 +20,24 @@ describe('hud model', () => {
   });
   it('formats for en, negative funds, default name when empty', () => {
     const i = createI18n({ navigatorLanguage: 'en' });
-    const m = buildHud(snap({ funds: -50, hospitalName: '', strain: 90 }), i.t, 'en');
+    const m = buildHud(snap({ funds: -50, hospitalName: '', strain: 90, strainLevel: 'critical' }), i.t, 'en');
     expect(m).toMatchObject({ name: 'City Hospital', day: 'Day 3', funds: '-€50', fundsNegative: true, strainLevel: 'critical' });
   });
-  it('strain thresholds 60 / 85', () => {
-    expect([strainLevel(59), strainLevel(60), strainLevel(84), strainLevel(85)]).toEqual(['ok', 'warn', 'warn', 'critical']);
+  it('takes the strain level from the snapshot, not from the number', () => {
+    const i = createI18n({ navigatorLanguage: 'en' });
+    expect(buildHud(snap({ strain: 99, strainLevel: 'ok' }), i.t, 'en').strainLevel).toBe('ok');
+    expect(buildHud(snap({ strain: 1, strainLevel: 'critical' }), i.t, 'en')).toMatchObject({ strainLevel: 'critical', strainLabel: 'Critical' });
+    expect(buildHud(snap({ strainLevel: undefined } as Partial<WorldSnapshot>), i.t, 'en').strainLevel).toBe('ok');
+  });
+  it('formats the collapse countdown only when present', () => {
+    const i = createI18n({ navigatorLanguage: 'en' });
+    expect(buildHud(snap(), i.t, 'en').collapseIn).toBeNull();
+    expect(buildHud(snap({ collapseCountdownMin: 80.2 }), i.t, 'en').collapseIn).toBe('1\u00a0h\u00a021\u00a0min');
+  });
+  it('signature reacts to level and countdown', () => {
+    const a = hudSignature(snap());
+    expect(sameSignature(a, hudSignature(snap({ strainLevel: 'critical' })))).toBe(false);
+    expect(sameSignature(a, hudSignature(snap({ collapseCountdownMin: 30 })))).toBe(false);
   });
   it('signature only changes when shown values change', () => {
     const a = hudSignature(snap());

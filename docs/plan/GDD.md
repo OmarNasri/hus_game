@@ -44,7 +44,7 @@ You run a hospital in **Helsinki** and compete with private healthcare providers
 ### 4.1 Patient arrival
 - Inputs: none (automatic). Rules: arrivals follow a seeded random process (Poisson via exponential gaps) whose rate depends on hour of day (daytime peak, evening surge), tier and reputation. Each arrival picks a condition from the tier's weighted table.
 - Feedback: patient icon appears at the entrance and walks to a waiting seat. If no seat is free the patient stands in the corridor, which raises strain faster. An alert plays for acuity 1.
-- Tuning (`config/arrivals.json`): `baseRatePerHour` (start 1.5), `hourCurve[24]`, `tierRateMult`, `reputationRateMult`, `waitingSeats` (start 6), `corridorOverflowCap` (4, beyond which patients are turned away and count as walkouts).
+- Tuning: `config/arrivals.json` has `baseRatePerHour` (start 1.5), `hourCurve[24]` and `reputationRateMult` (the tier multiplier is `TierConfig.arrivalMult`, section 4.6). `config/sim.json` has `waitingSeats` (start 6) and `corridorOverflowCap` (4, beyond which patients are turned away and count as walkouts).
 
 ### 4.2 Triage and admission
 - Inputs: click a waiting patient, then **Admit**. Or set a policy: `manual` | `fifo` | `acuity` (acuity-first, tie-break longest wait). Hotkeys: A admit selected, 1/2/3 policy.
@@ -53,7 +53,7 @@ You run a hospital in **Helsinki** and compete with private healthcare providers
 
 ### 4.3 Treatment pipeline and staff allocation
 - A condition is an ordered list of **steps**. A step has: `zone` (`emergency` or `ward`), `slotKind` (`bay` or `bed`), `role`, `staffCount`, `durationMin`, `supplies`.
-- **Emergency steps** fully occupy the staff member(s) and a bay for the duration. **Ward steps** occupy a bed for the duration. They need one **ward nurse** to cover the bed. A ward nurse covers up to `wardCoverage` beds (start 3) at once. Beds without coverage pause their progress.
+- **Emergency steps** fully occupy the staff member(s) and a bay for the duration. **Ward steps** occupy a bed for the duration. They need a **ward nurse to cover the bed**. In config a ward step lists `staff: [{role: 'nurse', count: 1}]`, which means **coverage, not exclusive occupation**: one ward-post nurse covers up to `wardCoverage` beds (start 3, plus `wardCoverageBonus`) at once and stays free for other work in the ward. Beds without coverage pause their progress.
 - Each staff member has a **post** (`emergency` or `ward`). Inputs: drag a staff token, or select and press a post button. Changing post takes `reassignMin` (10 min) of transit. Staff only work steps in their post's zone. Idle staff in the right zone pick the next ready step automatically.
 - Staff **fatigue** (0-100) rises while busy and falls while resting. Above `fatigueSlowAt` (70) staff work `fatigueSpeedMult` (0.7x) slower. At 100 they must rest for `forcedRestMin`. A **break** command lets the player rest staff on purpose. Fatigue starts in M1 as a simple linear model.
 - **Call in staff**: pay `callInCost`, and a temporary doctor or nurse arrives after `callInDelayMin` (30) and stays for `callInDurationMin` (480).
@@ -75,6 +75,7 @@ You run a hospital in **Helsinki** and compete with private healthcare providers
 ### 4.5 Economy
 - Income per discharge (`config/conditions.json`), plus a daily grant `dailyGrant` (300) at day end. Costs: wages per staff per day (`wagePerDay`: doctor 160, nurse 100), supplies at `supplyUnitCost` (10) in batches of 10 (arrive after `supplyDelayMin` 20), call-in premium.
 - Target feel: a competent player at Day 1-3 earns a modest surplus, and an idle or careless player goes into debt by Day 2-3.
+- **Measured gaps (M0 review) that the balance tasks must close**: with `startFunds` 1500 an idle player only reaches 0 around Day 4-5 (target: negative funds by the end of Day 3), and a well-run tier 1 ward nets about 3,990 EUR/day (income about 4,000 against about 620 wages), which is not "modest". Targets for tier 1: a competent player nets roughly +300 to +900 EUR/day (enough to save for the first upgrade in about 3 to 5 days, not instantly), the idle player is below 0 by the end of Day 3. Levers: `startFunds`, condition `income`, `dailyGrant`, wages, supply prices. Acceptance lives in T-016, T-018, T-037 and T-040.
 - Scaling over the arc: `dailyGrant`, `debtLimit` and arrival volume rise per tier (`config/progression.json`), wages grow with every hire, and the finance metric uses per-tier targets (`fundsTargetByTier`, `dailyNetRefByTier`), so being rich at tier 1 is not the same as being healthy at tier 5. A healthy mid-game run keeps funds roughly 2 to 4 days of costs in reserve and spends the rest on the next unlock. Sensible cap: no run should reach more than about 30 days of costs in cash (bot test checks for runaway funds).
 
 ### 4.6 Progression and the long arc (M2, M2b) [USER: "kehittyy ja saa lisää resursseja ja hoitomahdollisuuksia"; USER: 10-20 hours to win]
@@ -99,7 +100,7 @@ The hospital passes through **6 tiers** (phases). A tier unlocks when the player
 - **Standing orders (automation)**: rules the player enables so late-game play is about strategy, not clicks. Examples: auto-order supplies when below N batches, auto-call-in when strain exceeds N, auto-rest staff at fatigue N, default policy by hour. Basic orders unlock at tier 2 and the rest with the operations office. Automation costs a small fee per day and never overrides explicit commands.
 - **Finance tools** (M2): loans (limit per tier, daily interest), and one **emergency funding** request per cooldown (30 game days) that adds funds but costs reputation. Neither is free, so they smooth cash flow and do not replace good play.
 - **Random ward events** (M2): outbreak surge (more infections for a day or two), supply shortage (delay doubled), staff illness (one off shift), a heat or cold spell, a local incident that sends several acuity 2 patients at once. Always warned in the log, a short duration, and tuned by tier.
-- **Arrival volume by tier**: `tierRateMult` 1, 1.7, 2.7, 4, 5.7, 7.3 (about 1.5 to 11 patients per hour at the daily peak after the hour curve), plus reputation scaling. Within a tier the rate plateaus, so capacity upgrades relieve pressure.
+- **Arrival volume by tier**: `TierConfig.arrivalMult` 1, 1.7, 2.7, 4, 5.7, 7.3 (about 1.5 to 11 patients per hour at the daily peak after the hour curve), plus reputation scaling. This is the authoritative tier multiplier; the old `ArrivalConfig.tierRateMult` values are superseded (all 1.0, deprecated, removed by T-081). Within a tier the rate plateaus, so capacity upgrades relieve pressure.
 - The campaign goal is the league win (4.8). There is no fixed day count, but the intended arc is above.
 
 ### 4.9 Pacing and time to win [USER: 10-20 hours]

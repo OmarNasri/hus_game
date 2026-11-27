@@ -4,35 +4,26 @@
  * Colour/AA: Pixi v8 defaults (sRGB canvas, no tone mapping; flat 2D art uses palette colours as-is).
  * Static content (floor tiles, walls, labels) is baked once per tier; per-frame work only diffs markers by id.
  */
-import { Application, Container, Graphics, Text } from 'pixi.js';
+import { Application, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import type { GameConfig, LayoutConfig, RenderConfig } from '../engine/contracts/config';
 import type { IEventBus, SimEvent } from '../engine/contracts/events';
 import type { WorldSnapshot } from '../engine/contracts/snapshot';
-import type { EntityId, Translate } from '../engine/contracts/types';
+import type { Translate } from '../engine/contracts/types';
 import type { IRenderer, Selection } from '../engine/contracts/view';
 import { createCamera, type IdentityCamera, type ICameraController } from './camera';
-import { createPatientMarker, createStaffMarker, MARKER_HEIGHT_PX, MARKER_RADIUS_PX } from './dev/markers';
 import { isRoomUnlocked, planBoundsAtTier } from './floor/planBounds';
-import { parseHex, roomTint, shade, WALL_SIDE_SHADE } from './floor/style';
+import { corridorLine, overflowQuads } from './floor/overflow';
+import { altFactor, parseHex, roomTint, shade, WALL_SIDE_SHADE } from './floor/style';
+import { createHighlights, createPicker, sameSelection, type Highlights, type Picker } from './interaction';
+import { createVfx, type Vfx } from './vfx';
 import { DepthLayer } from './iso/DepthLayer';
-import { buildSlotPositions, patientPosition, staffPosition, type SlotPositions } from './iso/entityPosition';
-import { fitTransform, planScreenRect } from './iso/fit';
-import { pickTopmost, type PickBox } from './iso/picking';
-import { depthKey, screenToWorld, tileAtScreen, worldToScreen, type PlanBounds, type Vec2 } from './iso/projection';
-
-/** Per-entity render state, mutated in place each frame. */
-interface Ent {
-  g: Graphics;
-  sel: Selection;
-  /** current (tweened) world position, metres */
-  x: number; y: number;
-  fromX: number; fromY: number;
-  toX: number; toY: number;
-  /** tween progress 0..1 */
-  t: number;
-  seen: number;
-  key: number;
-}
+import { planScreenRect, type ScreenRect } from './iso/fit';
+import type { PickBox } from './iso/picking';
+import { screenToWorld, worldToScreen, type PlanBounds, type Vec2 } from './iso/projection';
+import { FrameStats, type RenderStats } from './ward/stats';
+import { VIGNETTE_FALLBACK } from './ward/style';
+import { vignetteAlpha } from './ward/vignette';
+import { WardView } from './ward/WardView';
 
 class Bus<E> implements IEventBus<E> {
   private hs: ((e: E) => void)[] = [];
@@ -46,7 +37,14 @@ class Bus<E> implements IEventBus<E> {
 
 const LABEL_FONT_PX = 14;
 const LABEL_ALPHA = 0.75;
-const SELECTION_RING_RX_PX = 16;
+/** A tap whose pointer moved more than this (screen px) since pointerdown is a drag, not a pick. */
+const TAP_SLOP_PX = 4;
+const OVERFLOW_FILL_ALPHA = 0.35;
+const OVERFLOW_STROKE_ALPHA = 0.55;
+const OVERFLOW_FALLBACK = '#e5c07a';
+/** Vignette texture edge (px); stretched over the canvas. Inner radius fraction where the red starts. */
+const VIGNETTE_TEX_PX = 128;
+const VIGNETTE_INNER = 0.45;
 
 export class PixiRenderer implements IRenderer {
   readonly onPick: Bus<Selection | null> = new Bus();
@@ -55,39 +53,61 @@ export class PixiRenderer implements IRenderer {
   private cfg!: RenderConfig;
   private layout!: LayoutConfig;
   private t!: Translate;
-  private slots!: SlotPositions;
   private readonly camera: IdentityCamera = createCamera();
 
   private world!: Container;
   private floor!: Graphics;
   private walls!: Graphics;
-  private depthContainer!: Container<Graphics>;
+  private linkLayer!: Container;
+  private depthContainer!: Container;
   private overlay!: Container;
   private labelLayer!: Container;
-  private ring!: Graphics;
-  private depth!: DepthLayer<Graphics>;
+  private hudLayer!: Container;
+  private picker!: Picker;
+  private highlights!: Highlights;
+  private vfx!: Vfx;
+  private hover: Selection | null = null;
+  private lang: 'fi' | 'en' = 'en';
+  private readonly moneyFmt: Partial<Record<'fi' | 'en', Intl.NumberFormat>> = {};
+  private depth!: DepthLayer<Container>;
+  private ward!: WardView;
+  private vignette: Sprite | null = null;
+  private vignetteTex: Texture | null = null;
+  private readonly stats = new FrameStats();
+  private readonly pickBoxes: PickBox<Selection>[] = [];
+  private downX = 0;
+  private downY = 0;
+  private planRect: ScreenRect = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
   private labels: { text: Text; labelKey: string; roomId: string }[] = [];
 
   private builtTier = -1;
   private bounds: PlanBounds = { w: 0, h: 0 };
   private hostW = 1;
   private hostH = 1;
-  private selection: Selection | null = null;
-  private frame = 0;
 
-  private readonly patients = new Map<EntityId, Ent>();
-  private readonly staff = new Map<EntityId, Ent>();
   // scratch objects reused every frame (no per-frame allocation)
-  private readonly sPos: Vec2 = { x: 0, y: 0 };
-  private readonly sScreen: Vec2 = { x: 0, y: 0 };
-  private readonly sPick: Vec2 = { x: 0, y: 0 };
-  private readonly lookupPatient = (id: EntityId, out: Vec2): Vec2 | null => {
-    const e = this.patients.get(id);
-    if (!e) return null;
-    out.x = e.toX; out.y = e.toY;
-    return out;
+  private readonly onPointerDown = (ev: { global: { x: number; y: number } }): void => { this.downX = ev.global.x; this.downY = ev.global.y; };
+  /** Only a primary-button tap that did not drag picks (right/middle drags pan the camera and must keep the selection). */
+  private readonly onPointerMove = (ev: { global: { x: number; y: number } }): void => {
+    this.pickBoxes.length = 0;
+    this.ward.collectPickBoxes(this.pickBoxes);
+    const h = this.picker.pickAt(ev.global.x, ev.global.y, this.camera.transform, this.pickBoxes);
+    if (!sameSelection(h, this.hover)) { this.hover = h; this.highlights.setHover(h); }
   };
-  private readonly onPointerTap = (ev: { global: { x: number; y: number } }): void => this.handleTap(ev.global.x, ev.global.y);
+  private readonly agentPos = (k: 'patient' | 'staff', id: number, out: Vec2): Vec2 | null => this.ward.agentPosition(k, id, out);
+  /** Money text for floating VFX: EUR, no decimals, locale by UI language (formatters cached per language). */
+  private readonly formatIncome = (eur: number): string => {
+    const lang = this.lang;
+    const f = this.moneyFmt[lang] ?? (this.moneyFmt[lang] = new Intl.NumberFormat(lang === 'fi' ? 'fi-FI' : 'en-GB', {
+      style: 'currency', currency: 'EUR', maximumFractionDigits: 0,
+    }));
+    return f.format(eur);
+  };
+  private readonly onPointerTap = (ev: { global: { x: number; y: number }; button: number }): void => {
+    if (ev.button !== 0) return;
+    if (Math.hypot(ev.global.x - this.downX, ev.global.y - this.downY) > TAP_SLOP_PX) return;
+    this.handleTap(ev.global.x, ev.global.y);
+  };
 
   /** Camera controller (stub until T-026). */
   get cameraController(): ICameraController { return this.camera; }
@@ -96,7 +116,6 @@ export class PixiRenderer implements IRenderer {
     this.cfg = config.render;
     this.layout = config.layout;
     this.t = t;
-    this.slots = buildSlotPositions(this.layout);
     this.hostW = Math.max(1, host.clientWidth);
     this.hostH = Math.max(1, host.clientHeight);
 
@@ -114,22 +133,43 @@ export class PixiRenderer implements IRenderer {
     this.world = new Container({ label: 'world' });
     this.floor = new Graphics();
     this.walls = new Graphics();
-    this.depthContainer = new Container<Graphics>({ label: 'depth' });
+    this.linkLayer = new Container({ label: 'links' });
+    this.depthContainer = new Container({ label: 'depth' });
     this.overlay = new Container({ label: 'overlay' });
     this.labelLayer = new Container();
-    this.ring = new Graphics();
-    this.ring.visible = false;
-    this.overlay.addChild(this.labelLayer, this.ring);
-    this.world.addChild(this.floor, this.walls, this.depthContainer, this.overlay);
+    this.hudLayer = new Container({ label: 'slot-huds' });
+    this.overlay.addChild(this.labelLayer, this.hudLayer);
+    this.world.addChild(this.floor, this.walls, this.linkLayer, this.depthContainer, this.overlay);
     app.stage.addChild(this.world);
-    this.depth = new DepthLayer<Graphics>(this.depthContainer);
+    this.depth = new DepthLayer<Container>(this.depthContainer);
+    this.ward = new WardView(this.depth, this.hudLayer, this.linkLayer, this.cfg, this.layout);
+    this.picker = createPicker(this.layout, this.cfg);
+    this.highlights = createHighlights(this.overlay, this.cfg, this.picker);
+    this.vfx = createVfx(this.overlay, {
+      cfg: this.cfg, patientPosition: (id, out) => this.ward.agentPosition('patient', id, out),
+      entrance: this.layout.entrance, formatIncome: this.formatIncome,
+    });
+    this.createVignette(app);
 
-    this.drawRing();
+    // draw-call counting needs the WebGL context (absent on other renderer types)
+    const gl = (app.renderer as unknown as { gl?: WebGLRenderingContext | WebGL2RenderingContext }).gl;
+    if (gl) this.stats.attach(gl);
+    (globalThis as { __renderStats?: () => RenderStats }).__renderStats = () => this.getRenderStats();
+
     app.stage.eventMode = 'static';
     app.stage.hitArea = app.screen;
+    app.stage.on('pointerdown', this.onPointerDown);
     app.stage.on('pointertap', this.onPointerTap);
+    app.stage.on('pointermove', this.onPointerMove);
+    app.stage.on('pointerleave', () => { this.hover = null; this.highlights.setHover(null); }); // cleared by app.destroy
 
-    this.camera.setFitProvider(() => this.computeFit());
+    const c = this.cfg;
+    this.camera.setLimits({
+      zoomMin: c.zoomMin, zoomMax: c.zoomMax, wheelZoomStep: c.wheelZoomStep,
+      fitPaddingPx: c.fitPaddingPx, panSpeedPxPerSec: c.panSpeedPxPerSec,
+    });
+    this.camera.setViewProvider(() => this.cameraView());
+    this.camera.attach(app.canvas);
     this.buildStatic(1);
     this.refit();
     app.render();
@@ -137,6 +177,7 @@ export class PixiRenderer implements IRenderer {
 
   setTranslator(t: Translate): void {
     this.t = t;
+    this.lang = t('lang.fi') === 'Finnish' ? 'en' : 'fi'; // language-name key reads 'Finnish' only in English
     for (const l of this.labels) l.text.text = t(l.labelKey);
     this.app?.render();
   }
@@ -144,56 +185,32 @@ export class PixiRenderer implements IRenderer {
   render(snapshot: WorldSnapshot, _alpha: number, frameDtSec: number): void {
     const app = this.app;
     if (!app) return;
-    if (snapshot.tier !== this.builtTier) { this.buildStatic(snapshot.tier); this.refit(); }
-    this.frame++;
-    const k = this.cfg.kindOrder.agent;
-    const tween = this.cfg.moveTweenSec;
+    if (snapshot.tier !== this.builtTier) { this.buildStatic(snapshot.tier); this.camera.clamp(); }
+    this.ward.update(snapshot, frameDtSec);
+    this.highlights.update(this.agentPos);
+    this.vfx.update(frameDtSec);
+    this.updateVignette(snapshot);
 
-    for (const p of snapshot.patients) {
-      let e = this.patients.get(p.id);
-      if (!e) {
-        e = this.makeEnt(createPatientMarker(p.acuity, this.cfg.palette), { kind: 'patient', id: p.id });
-        this.patients.set(p.id, e);
-        patientPosition(p, this.slots, this.layout, this.sPos);
-        this.snapTo(e, this.sPos.x, this.sPos.y);
-        this.depth.add(e.g, 0);
-      } else {
-        patientPosition(p, this.slots, this.layout, this.sPos);
-        this.retarget(e, this.sPos.x, this.sPos.y);
-      }
-      e.seen = this.frame;
-    }
-    for (const s of snapshot.staff) {
-      let e = this.staff.get(s.id);
-      staffPosition(s, this.lookupPatient, this.layout, this.sPos);
-      if (!e) {
-        e = this.makeEnt(createStaffMarker(s.role, this.cfg.palette), { kind: 'staff', id: s.id });
-        this.staff.set(s.id, e);
-        this.snapTo(e, this.sPos.x, this.sPos.y);
-        this.depth.add(e.g, 0);
-      } else {
-        this.retarget(e, this.sPos.x, this.sPos.y);
-      }
-      e.seen = this.frame;
-    }
-    this.sweep(this.patients);
-    this.sweep(this.staff);
-
-    for (const e of this.patients.values()) this.advance(e, frameDtSec, tween, k);
-    for (const e of this.staff.values()) this.advance(e, frameDtSec, tween, k);
-    this.depth.sort();
-    this.updateRing();
-
+    this.camera.update(frameDtSec);
     this.world.position.set(this.camera.transform.x, this.camera.transform.y);
     this.world.scale.set(this.camera.transform.scale);
+    this.stats.beginFrame();
     app.render();
+    this.stats.endFrame(frameDtSec);
   }
 
-  setSelection(sel: Selection | null): void { this.selection = sel; this.updateRing(); }
-
-  handleEvent(_e: SimEvent): void {
-    // TODO(T-020): VFX hooks (floating text, flashes).
+  /** Dev/perf stats: draw calls of the last frame, rolling FPS average and display-object counts. Allocates (call rarely). */
+  getRenderStats(): RenderStats {
+    const c = this.ward ? this.ward.counts : { patients: 0, staff: 0, slots: 0 };
+    return {
+      drawCalls: this.stats.drawCalls, fps: this.stats.fps, displayObjects: this.world ? countObjects(this.world) : 0,
+      patients: c.patients, staff: c.staff, slots: c.slots, depthSorts: this.depth ? this.depth.sortCount : 0,
+    };
   }
+
+  setSelection(sel: Selection | null): void { this.highlights.setSelection(sel); }
+
+  handleEvent(e: SimEvent): void { this.vfx.handleEvent(e); }
 
   resetCamera(): void { this.refit(); this.app?.render(); }
 
@@ -203,7 +220,10 @@ export class PixiRenderer implements IRenderer {
     this.hostH = Math.max(1, h);
     this.app.renderer.resize(this.hostW, this.hostH);
     this.app.stage.hitArea = this.app.screen;
-    this.refit();
+    this.camera.clamp();
+    this.world.position.set(this.camera.transform.x, this.camera.transform.y);
+    this.world.scale.set(this.camera.transform.scale);
+    this.layoutVignette();
     this.app.render();
   }
 
@@ -211,11 +231,19 @@ export class PixiRenderer implements IRenderer {
     const app = this.app;
     if (!app) return;
     app.stage.off('pointertap', this.onPointerTap);
+    app.stage.off('pointermove', this.onPointerMove);
+    app.stage.off('pointerdown', this.onPointerDown);
+    this.camera.dispose();
+    this.stats.detach();
+    delete (globalThis as { __renderStats?: unknown }).__renderStats;
+    this.vfx.dispose();
+    this.highlights.dispose();
+    this.ward.dispose();
     this.depth.clear();
-    for (const e of this.patients.values()) e.g.destroy();
-    for (const e of this.staff.values()) e.g.destroy();
-    this.patients.clear();
-    this.staff.clear();
+    this.vignette?.destroy();
+    this.vignetteTex?.destroy(true);
+    this.vignette = null;
+    this.vignetteTex = null;
     this.labels.length = 0;
     this.onPick.clear();
     const canvas = app.canvas;
@@ -226,52 +254,13 @@ export class PixiRenderer implements IRenderer {
 
   // ---- internals --------------------------------------------------------------------------------------------
 
-  private makeEnt(g: Graphics, sel: Selection): Ent {
-    return { g, sel, x: 0, y: 0, fromX: 0, fromY: 0, toX: 0, toY: 0, t: 1, seen: 0, key: 0 };
-  }
-
-  private snapTo(e: Ent, x: number, y: number): void {
-    e.x = e.fromX = e.toX = x;
-    e.y = e.fromY = e.toY = y;
-    e.t = 1;
-  }
-
-  /** Start a new tween only when the target changed. */
-  private retarget(e: Ent, x: number, y: number): void {
-    if (x === e.toX && y === e.toY) return;
-    e.fromX = e.x; e.fromY = e.y;
-    e.toX = x; e.toY = y;
-    e.t = 0;
-  }
-
-  private advance(e: Ent, dt: number, tween: number, kind: number): void {
-    if (e.t < 1) {
-      e.t = tween > 0 ? Math.min(1, e.t + dt / tween) : 1;
-      e.x = e.fromX + (e.toX - e.fromX) * e.t;
-      e.y = e.fromY + (e.toY - e.fromY) * e.t;
-    }
-    // world-space lerp, then project and round to whole pixels (no shimmer)
-    worldToScreen(e, this.cfg, this.sScreen);
-    const sx = Math.round(this.sScreen.x);
-    const sy = Math.round(this.sScreen.y);
-    if (e.g.x !== sx || e.g.y !== sy) e.g.position.set(sx, sy);
-    const key = depthKey(e, kind, e.sel.kind === 'slot' ? 0 : e.sel.id);
-    this.depth.setKey(e.g, key);
-    e.key = key;
-  }
-
-  private sweep(m: Map<EntityId, Ent>): void {
-    for (const [id, e] of m) {
-      if (e.seen === this.frame) continue;
-      this.depth.remove(e.g);
-      e.g.destroy();
-      m.delete(id);
-    }
-  }
-
-  private computeFit() {
-    const r = planScreenRect(this.bounds, this.cfg, this.cfg.wallHeightMeters);
-    return fitTransform(r, this.hostW, this.hostH, this.cfg.fitPaddingPx, this.cfg.zoomMin, this.cfg.zoomMax);
+  private readonly view = { rect: { minX: 0, minY: 0, maxX: 0, maxY: 0 }, hostW: 1, hostH: 1 };
+  /** Plan rect (cached in buildStatic) + host size for the camera (reused object, no allocation). */
+  private cameraView() {
+    this.view.rect = this.planRect;
+    this.view.hostW = this.hostW;
+    this.view.hostH = this.hostH;
+    return this.view;
   }
 
   private refit(): void {
@@ -284,6 +273,7 @@ export class PixiRenderer implements IRenderer {
   private buildStatic(tier: number): void {
     this.builtTier = tier;
     this.bounds = planBoundsAtTier(this.layout, tier);
+    this.planRect = planScreenRect(this.bounds, this.cfg, this.cfg.wallHeightMeters);
     const cfg = this.cfg;
     const f = this.floor.clear();
     const w = this.walls.clear();
@@ -291,6 +281,7 @@ export class PixiRenderer implements IRenderer {
     const pt = { x: 0, y: 0 };
     const wallColor = parseHex(pal['wall']);
     const wallH = cfg.wallHeightMeters;
+    const altF = altFactor(pal);
 
     for (const room of this.layout.rooms) {
       if (!isRoomUnlocked(room, tier)) continue;
@@ -303,10 +294,11 @@ export class PixiRenderer implements IRenderer {
             worldToScreen({ x: cx, y: cy }, cfg, pt);
             pts[c * 2] = pt.x; pts[c * 2 + 1] = pt.y;
           }
-          f.poly(pts).fill(roomTint(room.id, pal[`room.${room.id}`] ?? pal['floor'] ?? '', ((tx + ty) & 1) === 1));
+          f.poly(pts).fill(roomTint(room.id, pal[`room.${room.id}`] ?? pal['floor'] ?? '', ((tx + ty) & 1) === 1, altF));
         }
       }
     }
+    this.drawOverflow(f, pal);
     for (const room of this.layout.rooms) {
       if (!isRoomUnlocked(room, tier)) continue;
       // N edge (y = room.y, x from room.x to room.x+w) and W edge (x = room.x): only the back walls.
@@ -314,6 +306,60 @@ export class PixiRenderer implements IRenderer {
       this.wallQuad(w, room.x, room.y, room.x, room.y + room.h, wallH, shade(wallColor, WALL_SIDE_SHADE));
     }
     this.buildLabels(tier);
+    this.picker.setTier(tier);
+    this.picker.setBounds(this.bounds);
+  }
+
+  /** Corridor overflow strip: tinted band with an outline along the queue line (baked into the floor Graphics). */
+  private drawOverflow(f: Graphics, pal: Readonly<Record<string, string>>): void {
+    const color = parseHex(pal['overflow'] ?? OVERFLOW_FALLBACK);
+    const quads = overflowQuads(corridorLine(this.layout, this.cfg.corridorWaypoints));
+    const pt = { x: 0, y: 0 };
+    for (const q of quads) {
+      const pts: number[] = [0, 0, 0, 0, 0, 0, 0, 0];
+      for (let c = 0; c < 4; c++) {
+        worldToScreen({ x: q[c * 2] as number, y: q[c * 2 + 1] as number }, this.cfg, pt);
+        pts[c * 2] = pt.x; pts[c * 2 + 1] = pt.y;
+      }
+      f.poly(pts).fill({ color, alpha: OVERFLOW_FILL_ALPHA }).stroke({ width: 1.5, color, alpha: OVERFLOW_STROKE_ALPHA });
+    }
+  }
+
+  /** Screen-space strain vignette: a radial-gradient sprite over the canvas, tinted red, alpha from the snapshot. */
+  private createVignette(app: Application): void {
+    if (typeof document === 'undefined') return;
+    const c = document.createElement('canvas');
+    c.width = c.height = VIGNETTE_TEX_PX;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    const h = VIGNETTE_TEX_PX / 2;
+    const grad = ctx.createRadialGradient(h, h, h * VIGNETTE_INNER, h, h, h * Math.SQRT2);
+    grad.addColorStop(0, 'rgba(255,255,255,0)');
+    grad.addColorStop(1, 'rgba(255,255,255,1)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, VIGNETTE_TEX_PX, VIGNETTE_TEX_PX);
+    this.vignetteTex = Texture.from(c);
+    const sp = new Sprite(this.vignetteTex);
+    sp.tint = parseHex(this.cfg.palette['strain'] ?? VIGNETTE_FALLBACK);
+    sp.eventMode = 'none';
+    sp.alpha = 0;
+    sp.visible = false;
+    this.vignette = sp;
+    app.stage.addChild(sp);
+    this.layoutVignette();
+  }
+
+  private layoutVignette(): void {
+    if (this.vignette) { this.vignette.width = this.hostW; this.vignette.height = this.hostH; }
+  }
+
+  private updateVignette(snapshot: WorldSnapshot): void {
+    const v = this.vignette;
+    if (!v) return;
+    const a = vignetteAlpha(snapshot.strainLevel ?? 'ok', snapshot.strain ?? 0);
+    if (v.alpha !== a) v.alpha = a;
+    const vis = a > 0;
+    if (v.visible !== vis) v.visible = vis;
   }
 
   private wallQuad(g: Graphics, x0: number, y0: number, x1: number, y1: number, hM: number, color: number): void {
@@ -341,58 +387,25 @@ export class PixiRenderer implements IRenderer {
     }
   }
 
-  private drawRing(): void {
-    const c = parseHex(this.cfg.palette['selection']);
-    this.ring.ellipse(0, 0, SELECTION_RING_RX_PX, SELECTION_RING_RX_PX / 2).stroke({ width: 2, color: c });
-  }
-
-  private updateRing(): void {
-    const s = this.selection;
-    let x = 0, y = 0, found = false;
-    if (s) {
-      if (s.kind === 'slot') {
-        const p = this.slots.get(s.id);
-        if (p) { x = p.x; y = p.y; found = true; }
-      } else {
-        const e = (s.kind === 'patient' ? this.patients : this.staff).get(s.id);
-        if (e) { x = e.x; y = e.y; found = true; }
-      }
-    }
-    this.ring.visible = found;
-    if (found) {
-      this.sPos.x = x; this.sPos.y = y;
-      worldToScreen(this.sPos, this.cfg, this.sScreen);
-      this.ring.position.set(Math.round(this.sScreen.x), Math.round(this.sScreen.y));
-    }
-  }
-
-  /** Click: topmost marker by depth key, else the slot on the tile under the cursor, else null. */
+  /** Click: agents by depth, else slot footprint, else the tile's slot, else null (all in the picker). */
   private handleTap(gx: number, gy: number): void {
-    const cam = this.camera.transform;
-    this.sPick.x = (gx - cam.x) / cam.scale;
-    this.sPick.y = (gy - cam.y) / cam.scale;
-    const boxes: PickBox<Selection>[] = [];
-    const add = (m: Map<EntityId, Ent>): void => {
-      for (const e of m.values()) {
-        boxes.push({
-          cx: e.g.x, bottom: e.g.y, halfWidth: MARKER_RADIUS_PX, height: MARKER_HEIGHT_PX, key: e.key, payload: e.sel,
-        });
-      }
-    };
-    add(this.patients);
-    add(this.staff);
-    let hit = pickTopmost(this.sPick, boxes) ?? null;
-    if (!hit) {
-      const tile = tileAtScreen(this.sPick, this.cfg, this.bounds);
-      if (tile) {
-        for (const s of this.layout.slots) {
-          if (Math.floor(s.x) === tile.tx && Math.floor(s.y) === tile.ty) { hit = { kind: 'slot', id: s.id }; break; }
-        }
-      }
-    }
-    this.onPick.emit(hit);
+    this.pickBoxes.length = 0;
+    this.ward.collectPickBoxes(this.pickBoxes);
+    this.onPick.emit(this.picker.pickAt(gx, gy, this.camera.transform, this.pickBoxes));
   }
 
   /** Test/dev helper: world position under a (container-space) screen point. */
   screenToWorldPoint(p: Vec2): Vec2 { return screenToWorld(p, this.cfg); }
+}
+
+/** Count display objects below `root` (including it). Iterative: dev stats only. */
+function countObjects(root: Container): number {
+  let n = 0;
+  const stack: Container[] = [root];
+  while (stack.length > 0) {
+    const c = stack.pop() as Container;
+    n++;
+    for (const ch of c.children) stack.push(ch as Container);
+  }
+  return n;
 }

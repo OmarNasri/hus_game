@@ -27,7 +27,7 @@ const table: StringTable = {
 
     'acuity.1': 'Immediate',
     'acuity.2': 'Urgent',
-    'acuity.3': 'Standard',
+    'acuity.3': 'Non-urgent',
 
     'post.emergency': 'Emergency',
     'post.ward': 'Ward',
@@ -57,7 +57,7 @@ const table: StringTable = {
 
     'acuity.1': 'Välitön',
     'acuity.2': 'Kiireellinen',
-    'acuity.3': 'Tavallinen',
+    'acuity.3': 'Kiireetön',
 
     'post.emergency': 'Päivystys',
     'post.ward': 'Vuodeosasto',

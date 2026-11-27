@@ -16,6 +16,16 @@
     "overlay": 3
   },
   "moveTweenSec": 0.1,
+  "postWaypoints": {
+    "emergency": "wp-emergency",
+    "ward": "wp-ward",
+    "diagnostics": "wp-ward",
+    "theatre": "wp-ward",
+    "clinic": "wp-ward"
+  },
+  "restWaypoint": "wp-staff-room",
+  "corridorWaypoints": ["wp-corridor-w", "wp-corridor-mid", "wp-corridor-e"],
+  "walkSpeedMps": 4,
   "palette": {
     "background": "#1d2530",
     "floor": "#c9ced6",

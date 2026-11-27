@@ -1,11 +1,11 @@
 {
   "tickSec": 0.1,
   "minutesPerTick": 0.3,
-  "startFunds": 1500,
+  "startFunds": 800,
   "startSupplies": 40,
   "startReputation": 50,
   "collapseGraceMin": 60,
-  "debtLimit": 2000,
+  "debtLimit": 1500,
   "waitingSeats": 6,
   "corridorOverflowCap": 4,
   "wardCoverage": 3,

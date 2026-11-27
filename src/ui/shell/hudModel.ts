@@ -1,18 +1,6 @@
 /** Pure mapping from a WorldSnapshot to the strings and levels the top bar shows. */
-import type { Lang, Speed, Translate, WorldSnapshot } from '../../engine/contracts';
-import { formatClock, formatMoney, formatNumber, formatPct } from '../i18n/format';
-
-/** Strain levels from the GDD (section 4.4): amber at 60, red at 85. */
-export const STRAIN_WARN_AT = 60;
-export const STRAIN_CRITICAL_AT = 85;
-
-export type StrainLevel = 'ok' | 'warn' | 'critical';
-
-export function strainLevel(strain: number): StrainLevel {
-  if (strain >= STRAIN_CRITICAL_AT) return 'critical';
-  if (strain >= STRAIN_WARN_AT) return 'warn';
-  return 'ok';
-}
+import type { Lang, Speed, StrainLevel, Translate, WorldSnapshot } from '../../engine/contracts';
+import { formatClock, formatDuration, formatMoney, formatNumber, formatPct } from '../i18n/format';
 
 export interface HudModel {
   name: string;
@@ -29,11 +17,14 @@ export interface HudModel {
   /** word for the level, so the state never relies on colour alone */
   strainLabel: string;
   speed: Speed;
+  /** formatted time until collapse while strain is 100, otherwise null */
+  collapseIn: string | null;
 }
 
 export function buildHud(s: WorldSnapshot, t: Translate, lang: Lang): HudModel {
   const strain = Math.max(0, Math.min(100, s.strain));
-  const level = strainLevel(strain);
+  // The band comes from the sim (thresholds live in config/strain.json); the UI never decides it.
+  const level: StrainLevel = s.strainLevel ?? 'ok';
   return {
     name: s.hospitalName || t('common.defaultHospitalName'),
     day: t('hud.day', { day: s.time.day }),
@@ -47,12 +38,13 @@ export function buildHud(s: WorldSnapshot, t: Translate, lang: Lang): HudModel {
     strainLevel: level,
     strainLabel: t(`hud.strain.${level}`),
     speed: s.speed,
+    collapseIn: s.collapseCountdownMin == null ? null : formatDuration(Math.max(0, Math.ceil(s.collapseCountdownMin)), lang),
   };
 }
 
 /** Raw values that decide whether the HUD needs rebuilding (cheap per-frame check). */
 export function hudSignature(s: WorldSnapshot): readonly (string | number)[] {
-  return [s.hospitalName, s.time.day, Math.floor(s.time.minuteOfDay), Math.round(s.funds), s.supplies, Math.round(s.reputation), Math.round(s.strain), s.speed];
+  return [s.hospitalName, s.time.day, Math.floor(s.time.minuteOfDay), Math.round(s.funds), s.supplies, Math.round(s.reputation), Math.round(s.strain), s.speed, s.strainLevel ?? 'ok', s.collapseCountdownMin == null ? -1 : Math.ceil(s.collapseCountdownMin)];
 }
 
 export function sameSignature(a: readonly (string | number)[] | null, b: readonly (string | number)[]): boolean {

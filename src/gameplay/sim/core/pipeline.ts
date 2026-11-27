@@ -1,6 +1,6 @@
 /** Module registry: discovery, ordering, validation and command routing. */
 import type { CommandType } from '../../../engine/contracts';
-import { ALL_COMMAND_TYPES, CORE_COMMANDS } from './commands';
+import { ALL_COMMAND_TYPES, CORE_COMMANDS, LIFECYCLE_COMMANDS } from './commands';
 import type { SimModule } from './module';
 
 /** Core step between modules: applies queued commands. */
@@ -36,7 +36,7 @@ export function buildPipeline(mods: readonly SimModule[]): Pipeline {
     ids.add(m.id);
     orders.add(m.order);
     for (const c of m.commands ?? []) {
-      if (CORE_COMMANDS.includes(c)) throw new Error(`module ${m.id}: command '${c}' belongs to the core`);
+      if (CORE_COMMANDS.includes(c) || LIFECYCLE_COMMANDS.includes(c)) throw new Error(`module ${m.id}: command '${c}' belongs to the core`);
       if (!ALL_COMMAND_TYPES.includes(c)) throw new Error(`module ${m.id}: unknown command type '${c}'`);
       if (routes.has(c)) throw new Error(`command '${c}' declared by both ${routes.get(c)!.id} and ${m.id}`);
       if (!m.validateCommand || !m.applyCommand) throw new Error(`module ${m.id} declares '${c}' but has no validateCommand/applyCommand`);

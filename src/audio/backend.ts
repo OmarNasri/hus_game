@@ -12,13 +12,17 @@ export interface VoiceSpec {
   readonly duration: number;
 }
 
+export interface VoiceHandle { stop(): void }
+
+const NO_HANDLE: VoiceHandle = { stop() { /* nothing playing */ } };
+
 export interface IAudioBackend {
   /** Create/resume the context. Must be safe to call repeatedly. */
   unlock(): void;
   readonly ready: boolean;
   setBusGain(bus: BusName, v: number): void;
-  /** Start a voice; call onEnded exactly once when it finishes. */
-  playVoice(v: VoiceSpec, onEnded: () => void): void;
+  /** Start a voice; onEnded is called exactly once, when it finishes or after stop(). */
+  playVoice(v: VoiceSpec, onEnded: () => void): VoiceHandle;
 }
 
 /** Backend that makes no sound. */
@@ -26,7 +30,7 @@ export class NullBackend implements IAudioBackend {
   ready = false;
   unlock(): void { this.ready = true; }
   setBusGain(): void { /* none */ }
-  playVoice(_v: VoiceSpec, onEnded: () => void): void { onEnded(); }
+  playVoice(_v: VoiceSpec, onEnded: () => void): VoiceHandle { onEnded(); return NO_HANDLE; }
 }
 
 /** Real WebAudio backend. The AudioContext is created only inside unlock(). */
@@ -44,7 +48,8 @@ export class WebAudioBackend implements IAudioBackend {
         typeof AudioContext !== 'undefined' ? AudioContext
           : (globalThis as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!Ctor) return;
-      const ctx = new Ctor();
+      let ctx: AudioContext;
+      try { ctx = new Ctor(); } catch { return; } // blocked or unsupported: stay silent, retry on next gesture
       this.ctx = ctx;
       const master = ctx.createGain();
       const limiter = ctx.createDynamicsCompressor(); // safety limiter so stacked voices never clip
@@ -57,7 +62,9 @@ export class WebAudioBackend implements IAudioBackend {
       }
       for (const [b, v] of Object.entries(this.pending) as [BusName, number][]) this.setBusGain(b, v);
     }
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    if (this.ctx.state === 'suspended') {
+      try { this.ctx.resume().catch(() => { /* stays suspended until next gesture */ }); } catch { /* same */ }
+    }
   }
 
   setBusGain(bus: BusName, v: number): void {
@@ -77,10 +84,10 @@ export class WebAudioBackend implements IAudioBackend {
     return this.noise;
   }
 
-  playVoice(v: VoiceSpec, onEnded: () => void): void {
+  playVoice(v: VoiceSpec, onEnded: () => void): VoiceHandle {
     const ctx = this.ctx;
     const out = this.buses[v.bus];
-    if (!ctx || !out || ctx.state !== 'running') { onEnded(); return; }
+    if (!ctx || !out || ctx.state !== 'running') { onEnded(); return NO_HANDLE; }
     const t0 = ctx.currentTime;
     let last: AudioScheduledSourceNode | null = null;
     const nodes: AudioNode[] = [];
@@ -100,6 +107,7 @@ export class WebAudioBackend implements IAudioBackend {
         f.type = 'lowpass';
         f.frequency.value = note.freq * v.pitch;
         s.connect(f); f.connect(env);
+        nodes.push(f); // disconnected with the rest in finish()
         src = s;
       } else {
         const o = ctx.createOscillator();
@@ -115,6 +123,22 @@ export class WebAudioBackend implements IAudioBackend {
       src.stop(end + 0.02);
       if (!last || end >= t0 + v.duration - 1e-6) last = src;
     }
-    if (last) last.onended = () => { for (const nd of nodes) nd.disconnect(); onEnded(); }; else onEnded();
+    const sources = nodes.filter((nd): nd is AudioScheduledSourceNode => 'stop' in nd);
+    let done = false;
+    const finish = (): void => {
+      if (done) return;
+      done = true;
+      for (const nd of nodes) { try { nd.disconnect(); } catch { /* already disconnected */ } }
+      onEnded();
+    };
+    if (!last) { finish(); return NO_HANDLE; }
+    last.onended = finish;
+    return {
+      stop: () => {
+        if (done) return;
+        for (const src of sources) { try { src.stop(); } catch { /* not started or already stopped */ } }
+        finish();
+      },
+    };
   }
 }

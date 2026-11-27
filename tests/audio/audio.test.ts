@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AudioCue, SimEvent } from '../../src/engine/contracts';
-import { ALL_CUES, CUE_RECIPES, eventToCue, NullAudio, WebAudioManager, type IAudioBackend, type VoiceSpec } from '../../src/audio';
+import { ALL_CUES, CUE_RECIPES, createAudioSettings, eventToCue, NullAudio, WebAudioManager, type IAudioBackend, type VoiceSpec } from '../../src/audio';
 
 class FakeBackend implements IAudioBackend {
   ready = false;
@@ -8,9 +8,14 @@ class FakeBackend implements IAudioBackend {
   gains: Record<string, number> = {};
   voices: VoiceSpec[] = [];
   enders: (() => void)[] = [];
+  stopped: number[] = [];
   unlock(): void { this.unlocks++; this.ready = true; }
   setBusGain(b: string, v: number): void { this.gains[b] = v; }
-  playVoice(v: VoiceSpec, e: () => void): void { this.voices.push(v); this.enders.push(e); }
+  playVoice(v: VoiceSpec, e: () => void): { stop(): void } {
+    const i = this.voices.push(v) - 1;
+    this.enders.push(e);
+    return { stop: () => { this.stopped.push(i); } };
+  }
 }
 
 const mk = (o: Partial<ConstructorParameters<typeof WebAudioManager>[0]> = {}) => {
@@ -90,6 +95,7 @@ describe('WebAudioManager', () => {
     m.play('click'); // lower priority: dropped
     expect(backend.voices).toHaveLength(2);
     m.play('alarm'); // higher: steals
+    expect(backend.stopped).toHaveLength(1);
     expect(backend.voices).toHaveLength(3);
     expect(m.activeVoices).toBe(2);
     backend.enders.forEach((e) => e());
@@ -131,5 +137,76 @@ describe('NullAudio', () => {
     a.unlock(); a.handleEvent({ type: 'patientDied', patientId: 1 }); a.play('click'); a.setVolume('sfx', 0.5);
     expect(a.played).toEqual(['death', 'click']);
     expect(a.unlocked).toBe(true);
+  });
+});
+
+describe('throttling with a fake clock', () => {
+  const setup = () => {
+    const backend = new FakeBackend();
+    const clock = { t: 10_000 };
+    const m = new WebAudioManager({ backend, random: () => 0.5, now: () => clock.t, maxVoices: 64 });
+    m.unlock();
+    return { backend, clock, m };
+  };
+  const arrive = (m: WebAudioManager, acuity: 1 | 2 | 3 = 3) =>
+    m.handleEvent({ type: 'patientArrived', patientId: 1, acuity, conditionId: 'c' });
+
+  it('allows at most one arrival cue per 2 s', () => {
+    const { backend, clock, m } = setup();
+    for (let i = 0; i < 10; i++) { arrive(m); clock.t += 150; } // 10 arrivals in 1.5 s
+    expect(backend.voices).toHaveLength(1);
+    clock.t += 2000;
+    arrive(m);
+    expect(backend.voices).toHaveLength(2);
+  });
+
+  it('a burst over a long span yields one cue per 2 s window', () => {
+    const { backend, clock, m } = setup();
+    for (let i = 0; i < 40; i++) { arrive(m); clock.t += 500; } // 20 s
+    expect(backend.voices).toHaveLength(10);
+  });
+
+  it('an acuity-1 alarm breaks through a recent normal arrival, but not vice versa', () => {
+    const { backend, clock, m } = setup();
+    arrive(m, 3); clock.t += 300; arrive(m, 1);
+    expect(backend.voices).toHaveLength(2);
+    clock.t += 300; arrive(m, 3); arrive(m, 1);
+    expect(backend.voices).toHaveLength(2);
+  });
+
+  it('throttles discharge and death bursts independently', () => {
+    const { backend, clock, m } = setup();
+    for (let i = 0; i < 5; i++) {
+      m.handleEvent({ type: 'patientDischarged', patientId: i, income: 1 });
+      m.handleEvent({ type: 'patientDied', patientId: i });
+      clock.t += 100;
+    }
+    expect(backend.voices).toHaveLength(2);
+  });
+
+  it('silent events make no sound', () => {
+    const { backend, m } = setup();
+    for (const e of [{ type: 'patientWalkedOut', patientId: 1 }, { type: 'staffCalledIn', staffId: 1 }, { type: 'staffLeft', staffId: 1 }] as SimEvent[]) m.handleEvent(e);
+    expect(backend.voices).toHaveLength(0);
+  });
+});
+
+describe('createAudioSettings', () => {
+  it('persists across instances and survives a throwing store', () => {
+    const data: Record<string, string> = {};
+    const store = { getItem: (k: string) => data[k] ?? null, setItem: (k: string, v: string) => { data[k] = v; } };
+    createAudioSettings(store).set('vol.sfx', 0.25);
+    expect(createAudioSettings(store).get('vol.sfx', 1)).toBe(0.25);
+    const bad = { getItem: () => { throw new Error('x'); }, setItem: () => { throw new Error('x'); } };
+    const s = createAudioSettings(bad);
+    s.set('vol.sfx', 0.4);
+    expect(s.get('vol.sfx', 1)).toBe(0.4);
+    expect(createAudioSettings(null).get('nope', 7)).toBe(7);
+  });
+  it('feeds the manager volumes', () => {
+    const data: Record<string, string> = {};
+    const store = { getItem: (k: string) => data[k] ?? null, setItem: (k: string, v: string) => { data[k] = v; } };
+    new WebAudioManager({ backend: new FakeBackend(), settings: createAudioSettings(store) }).setVolume('music', 0.1);
+    expect(new WebAudioManager({ backend: new FakeBackend(), settings: createAudioSettings(store) }).getVolume('music')).toBe(0.1);
   });
 });

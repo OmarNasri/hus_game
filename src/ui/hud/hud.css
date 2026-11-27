@@ -1,0 +1,31 @@
+.hud-alerts { margin: 0 0 var(--ui-gap); padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.hud-alerts[hidden] { display: none; }
+.hud-alert { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.2rem 0.6rem; border-radius: var(--ui-radius); border: 2px solid var(--ui-border); background: var(--ui-panel-2); font-weight: 600; }
+.hud-alert[data-severity="warn"] { border-color: var(--ui-warn); border-style: dashed; }
+.hud-alert[data-severity="critical"] { border-color: var(--ui-critical); border-style: solid; background: rgba(255, 107, 91, 0.15); }
+.hud-alert[data-severity="info"] { border-color: var(--ui-accent); border-style: dotted; }
+.hud-alert[data-severity="warn"] .hud-icon { color: var(--ui-warn); }
+.hud-alert[data-severity="critical"] .hud-icon { color: var(--ui-critical); }
+.hud-alert[data-severity="info"] .hud-icon { color: var(--ui-accent); }
+.hud-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.hud-log-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-gap); }
+.hud-log-title { margin: 0; font-size: 0.95em; color: var(--ui-text-dim); font-weight: 600; }
+.hud-log-list { margin: 0.25rem 0 0; padding: 0; list-style: none; }
+.hud-log-line { display: flex; gap: 0.5rem; align-items: baseline; padding: 0.05rem 0; }
+.hud-log-time { color: var(--ui-text-dim); font-variant-numeric: tabular-nums; }
+.hud-log-line[data-severity="good"] .hud-icon { color: var(--ui-ok); }
+.hud-log-line[data-severity="warn"] .hud-icon { color: var(--ui-warn); }
+.hud-log-line[data-severity="critical"] .hud-icon { color: var(--ui-critical); }
+.hud-log-line[data-severity="info"] .hud-icon { color: var(--ui-accent); }
+.hud-log-line[data-severity="critical"] .hud-log-text { font-weight: 600; }
+.hud-log-count { color: var(--ui-text-dim); font-variant-numeric: tabular-nums; }
+.hud-log-empty { color: var(--ui-text-dim); }
+.hud-log[data-expanded="true"] { max-height: 40vh; }
+
+.hud-collapse { font-weight: 700; color: var(--ui-critical); font-variant-numeric: tabular-nums; }
+.hud-collapse[hidden] { display: none; }
+.hud-collapse::before { content: "\25A0  "; }
+.hud-saved { color: var(--ui-ok); font-weight: 600; opacity: 0; transition: opacity 1.5s ease-out; }
+.hud-saved[data-show="true"] { opacity: 1; transition: none; }
+@media (prefers-reduced-motion: reduce) { .hud-saved { transition: none; } }

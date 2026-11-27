@@ -34,12 +34,11 @@ describe('arrivals.json', () => {
   const a = load<ArrivalConfig>('arrivals.json');
   it('matches the contract', () => {
     numbers({ baseRatePerHour: a.baseRatePerHour }, ['baseRatePerHour']);
-    expect(Object.keys(a).sort()).toEqual(['baseRatePerHour', 'hourCurve', 'reputationRateMult', 'tierRateMult']);
+    expect(Object.keys(a).sort()).toEqual(['baseRatePerHour', 'hourCurve', 'reputationRateMult']);
     expect(a.baseRatePerHour).toBe(1.5);
     expect(a.hourCurve).toHaveLength(24);
     for (const v of a.hourCurve) { expect(v).toBeGreaterThan(0); expect(v).toBeLessThanOrEqual(1); }
     expect(Math.max(...a.hourCurve)).toBe(1);
-    expect(a.tierRateMult).toEqual([1, 1, 1, 1, 1, 1]);
     const pts = a.reputationRateMult;
     expect(pts.length).toBeGreaterThanOrEqual(2);
     for (let i = 1; i < pts.length; i++) expect(pts[i]!.reputation).toBeGreaterThan(pts[i - 1]!.reputation);
@@ -78,10 +77,10 @@ describe('conditions.json', () => {
   });
   it('matches the GDD table', () => {
     const by = Object.fromEntries(cs.map((c) => [c.id, c]));
-    expect(by['minor-injury']!.income).toBe(80);
-    expect(by['infection']!.income).toBe(220);
-    expect(by['fracture']!.income).toBe(300);
-    expect(by['cardiac-event']!.income).toBe(600);
+    expect(by['minor-injury']!.income).toBe(28);
+    expect(by['infection']!.income).toBe(77);
+    expect(by['fracture']!.income).toBe(105);
+    expect(by['cardiac-event']!.income).toBe(210);
     expect(by['infection']!.steps.map((s) => [s.durationMin, s.supplies])).toEqual([[10, 0], [90, 2]]);
     expect(by['fracture']!.steps.map((s) => [s.durationMin, s.supplies])).toEqual([[25, 2], [60, 1]]);
     expect(by['cardiac-event']!.steps.map((s) => [s.durationMin, s.supplies])).toEqual([[20, 2], [120, 3]]);
@@ -99,8 +98,8 @@ describe('staff.json', () => {
     ]);
     numbers(s.wagePerDayByRole, ROLES);
     numbers(s.callInCostByRole, ROLES);
-    expect(s.wagePerDayByRole.doctor).toBe(160);
-    expect(s.wagePerDayByRole.nurse).toBe(100);
+    expect(s.wagePerDayByRole.doctor).toBe(240);
+    expect(s.wagePerDayByRole.nurse).toBe(150);
     for (const r of ROLES) expect(s.callInCostByRole[r as 'doctor']).toBeGreaterThan(s.wagePerDayByRole[r as 'doctor']);
     expect(s.fatigueSlowAt).toBe(70);
     expect(s.fatigueSpeedMult).toBe(0.7);
@@ -124,7 +123,7 @@ describe('economy.json and strain.json', () => {
     numbers(e, ['dailyGrant', 'supplyUnitCost', 'supplyBatchSize', 'supplyDelayMin', 'suppliesLowAt', 'supplyStorageCap',
       'reputationLossPerDeath', 'reputationLossPerWalkout', 'fullRepGainWaitMin']);
     expect(e.dailyGrant).toBe(300);
-    expect(e.supplyUnitCost).toBe(10);
+    expect(e.supplyUnitCost).toBe(15);
     expect(e.supplyBatchSize).toBe(10);
     expect(e.supplyDelayMin).toBe(20);
     expect(e.supplyStorageCap).toBeGreaterThanOrEqual(e.supplyBatchSize);

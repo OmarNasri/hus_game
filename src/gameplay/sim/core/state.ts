@@ -135,15 +135,19 @@ export function getExt<T>(state: SimState, moduleId: string): T {
   return v as T;
 }
 
-/** Removes finished patients (discharged, died, walked out) once they were retained for SimConfig.retainTicks. Returns true if any was removed. */
+/** Removes finished patients (discharged, died, walked out) once they were retained for SimConfig.retainTicks. Returns true if any was removed. Compacts in place (no allocation). */
 export function pruneFinished(state: SimState, retainTicks: number): boolean {
   const ps = state.patients;
-  let stale = false;
-  for (let i = 0; i < ps.length; i++) {
-    const f = ps[i]!.finishedTick;
-    if (f !== null && state.tick - f > retainTicks) { stale = true; break; }
+  const n = ps.length;
+  let w = 0;
+  for (let r = 0; r < n; r++) {
+    const p = ps[r]!;
+    const f = p.finishedTick;
+    if (f !== null && state.tick - f > retainTicks) continue;
+    if (w !== r) ps[w] = p;
+    w++;
   }
-  if (!stale) return false;
-  state.patients = ps.filter((p) => p.finishedTick === null || state.tick - p.finishedTick <= retainTicks);
+  if (w === n) return false;
+  ps.length = w;
   return true;
 }

@@ -1,0 +1,50 @@
+/* Queue, staff, action and inspector panels. Uses the shell's --ui-* variables. */
+.panel { display: flex; flex-direction: column; gap: 0.4rem; margin-bottom: 0.9rem; }
+.panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+.panel-title { margin: 0; font-size: 1.05em; }
+.panel-count, .row-wait, .row-num, .row-state, .field-label, .action-cost, .detail-list dt { color: var(--ui-text-dim); }
+.panel-empty { margin: 0; color: var(--ui-text-dim); }
+.panel-status { min-height: 1.2em; color: var(--ui-warn); font-size: 0.9em; }
+.field { display: flex; flex-direction: column; gap: 0.15rem; }
+.select, .panels-select {
+  font: inherit; color: var(--ui-text); background: var(--ui-panel-2); border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius); min-height: 2rem; padding: 0.2rem 0.4rem; min-width: 0;
+}
+.btn-primary { background: var(--ui-accent); color: #08222a; border-color: var(--ui-accent); font-weight: 700; }
+.btn-primary:hover { background: #6fd3e4; }
+.btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+.btn[aria-disabled="true"]:hover { background: var(--ui-panel-2); }
+.btn-primary[aria-disabled="true"]:hover { background: var(--ui-accent); }
+
+.row-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.row {
+  font: inherit; color: var(--ui-text); text-align: left; cursor: pointer; width: 100%;
+  display: flex; align-items: center; gap: 0.4rem; padding: 0.25rem 0.4rem; min-height: 2rem;
+  background: var(--ui-panel-2); border: 1px solid transparent; border-radius: var(--ui-radius);
+}
+.row:hover { background: #31506a; }
+.row[aria-pressed="true"] { border-color: var(--ui-accent); box-shadow: inset 3px 0 0 var(--ui-accent); }
+.row-main { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-num, .row-wait { font-variant-numeric: tabular-nums; font-size: 0.85em; white-space: nowrap; }
+.acuity-icon { min-width: 2.2em; font-weight: 700; text-align: center; }
+.acuity-icon[data-acuity="1"] { color: var(--ui-critical); }
+.acuity-icon[data-acuity="2"] { color: var(--ui-warn); }
+.acuity-icon[data-acuity="3"] { color: var(--ui-ok); }
+
+.mini-bar { flex: 0 0 3rem; height: 0.6rem; background: var(--ui-bg); border: 1px solid var(--ui-border); border-radius: 3px; overflow: hidden; }
+.mini-bar-fill { display: block; height: 100%; width: 0; background: var(--ui-ok); }
+.mini-bar-fill[data-level="warn"] { background: var(--ui-warn); background-image: repeating-linear-gradient(45deg, transparent 0 5px, rgba(0,0,0,.25) 5px 8px); }
+.mini-bar-fill[data-level="critical"] { background: var(--ui-critical); background-image: repeating-linear-gradient(90deg, transparent 0 4px, rgba(0,0,0,.35) 4px 8px); }
+
+.queue-panel .row-list { max-height: 50vh; overflow: auto; }
+.staff-scroll { max-height: 50vh; overflow: auto; display: flex; flex-direction: column; gap: 0.5rem; }
+.group-title { margin: 0 0 0.2rem; font-size: 0.9em; color: var(--ui-text-dim); text-transform: uppercase; letter-spacing: 0.03em; }
+.staff-row { display: flex; flex-direction: column; gap: 2px; }
+.staff-controls { display: flex; gap: 0.3rem; }
+.staff-controls .select { flex: 1 1 auto; }
+.action-btn { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.5rem; text-align: left; }
+.action-why { flex-basis: 100%; font-size: 0.8em; color: var(--ui-warn); }
+.action-why:empty { display: none; }
+.detail-list { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.6rem; }
+.detail-list dd { margin: 0; font-weight: 600; }
+.detail-list .panel-empty { grid-column: 1 / -1; }

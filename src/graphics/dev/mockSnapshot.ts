@@ -8,6 +8,8 @@ export const MOCK_RENDER: RenderConfig = {
   wallHeightMeters: 1.2, furnitureHeightMeters: 0.6,
   kindOrder: { floor: 0, furniture: 1, agent: 2, overlay: 3 },
   moveTweenSec: 0.25,
+  postWaypoints: { emergency: 'wp-emergency', ward: 'wp-ward', diagnostics: 'wp-ward', theatre: 'wp-ward', clinic: 'wp-ward' },
+  restWaypoint: 'wp-staff-room', corridorWaypoints: ['wp-c1', 'wp-c2'], walkSpeedMps: 4,
   palette: {
     floor: '#c9c3b4', wall: '#8f9aa3', background: '#2b3138', label: '#2b3138', selection: '#ffd166',
     acuity1: '#d1495b', acuity2: '#edae49', acuity3: '#66a182', doctor: '#2e86ab', nurse: '#7bb274',
@@ -34,7 +36,11 @@ export const MOCK_LAYOUT: LayoutConfig = {
     { id: 'bed-2', kind: 'bed', roomId: 'ward', x: 8, y: 14, unlockTier: 1 },
   ],
   entrance: { x: 1, y: 8 },
-  waypoints: [{ id: 'wp-1', x: 12, y: 12 }, { id: 'wp-2', x: 26, y: 8 }, { id: 'wp-3', x: 20, y: 16 }],
+  waypoints: [
+    { id: 'wp-1', x: 12, y: 12 }, { id: 'wp-2', x: 26, y: 8 }, { id: 'wp-3', x: 20, y: 16 },
+    { id: 'wp-emergency', x: 26, y: 8 }, { id: 'wp-ward', x: 12, y: 12 }, { id: 'wp-staff-room', x: 34, y: 16 },
+    { id: 'wp-c1', x: 4, y: 11 }, { id: 'wp-c2', x: 20, y: 11 },
+  ],
 };
 
 /** What PixiRenderer.init actually reads from GameConfig. */
@@ -80,7 +86,7 @@ export function mockSnapshot(tier = 1): WorldSnapshot {
     return slot(s.id, p ? p.id : null);
   });
   return {
-    tick: 0, tier, patients, slots,
+    tick: 0, tier, speed: 1, strain: 0, strainLevel: 'ok', patients, slots,
     staff: [staff(101, 'doctor', 3), staff(102, 'nurse', 4), staff(103, 'nurse', null)],
   } as unknown as WorldSnapshot;
 }

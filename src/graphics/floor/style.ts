@@ -34,9 +34,25 @@ export function hash01(s: string): number {
   return ((h >>> 0) % 10007) / 10007;
 }
 
-/** Floor tint of a room: the palette floor colour shifted per room (stable per id); `alt` is the checker parity. */
-export function roomTint(roomId: string, baseHex: string, alt: boolean): number {
-  const f = 1 + (hash01(roomId) * 2 - 1) * ROOM_HUE_SPREAD + (alt ? CHECKER_DELTA : 0);
+/**
+ * Lightness factor of the alternate (checker) tile: palette.floorAlt relative to palette.floor, so the config colour
+ * drives the checker. Falls back to 1 + CHECKER_DELTA when either key is missing.
+ */
+export function altFactor(palette: Readonly<Record<string, string>>): number {
+  const a = palette['floorAlt'];
+  const b = palette['floor'];
+  if (!a || !b) return 1 + CHECKER_DELTA;
+  const sum = (c: number): number => ((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255);
+  const base = sum(parseHex(b));
+  return base > 0 ? sum(parseHex(a)) / base : 1 + CHECKER_DELTA;
+}
+
+/**
+ * Floor tint of a room: the palette floor colour shifted per room (stable per id); `alt` is the checker parity and
+ * `altF` the multiplier for alternate tiles (see altFactor).
+ */
+export function roomTint(roomId: string, baseHex: string, alt: boolean, altF: number = 1 + CHECKER_DELTA): number {
+  const f = (1 + (hash01(roomId) * 2 - 1) * ROOM_HUE_SPREAD) * (alt ? altF : 1);
   return shade(parseHex(baseHex), f);
 }
 

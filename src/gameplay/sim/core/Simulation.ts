@@ -5,7 +5,7 @@ import type {
 } from '../../../engine/contracts';
 import { EventBus } from '../../../engine/core/EventBus';
 import { Rng } from '../../../engine/core/Rng';
-import { applyCore, CORE_COMMANDS, invalidState, validateCore } from './commands';
+import { applyCore, applyLifecycle, CORE_COMMANDS, invalidState, LIFECYCLE_COMMANDS, validateCore, validateLifecycle } from './commands';
 import { SimRestoreError } from './errors';
 import { migrateSim } from './migrate';
 import type { SerializedSim } from './migrate';
@@ -13,6 +13,7 @@ import type { ModuleContext, SimModule } from './module';
 import { buildPipeline, discoverModules } from './pipeline';
 import type { Pipeline } from './pipeline';
 import { pushBounded } from './ring';
+import { validateSavedState } from './validate';
 import { buildSnapshot, ticksPerDay } from './snapshot';
 import { buildSlots, createInitialState, emptyDayStats, pruneFinished } from './state';
 import type { SimState } from './state';
@@ -27,6 +28,8 @@ export class Simulation implements ISimulation {
   private readonly pipeline: Pipeline;
   /** one stream per name ('core' plus each module id), forked once and kept */
   private readonly rngs = new Map<string, IRng>();
+  /** one reused ModuleContext per module id */
+  private readonly ctxs = new Map<string, ModuleContext>();
   private readonly ticksInDay: number;
   private snap: WorldSnapshot | null = null;
 
@@ -37,19 +40,38 @@ export class Simulation implements ISimulation {
     this.ticksInDay = ticksPerDay(cfg);
     const root = new Rng(state.seed);
     this.rngs.set('core', root.fork('core'));
-    for (const m of this.pipeline.modules) this.rngs.set(m.id, root.fork(m.id));
+    for (const m of this.pipeline.modules) {
+      const rng = root.fork(m.id);
+      this.rngs.set(m.id, rng);
+      this.ctxs.set(m.id, { state, cfg, rng, events: this.bus, tick: state.tick, isDayEnd: false });
+    }
   }
 
   /** @internal */
   get internalState(): SimState { return this.state; }
 
+  /** The module's single reused context (allocated at construction); only tick and isDayEnd are refreshed per call. */
   private ctx(m: SimModule, isDayEnd: boolean): ModuleContext {
-    return { state: this.state, cfg: this.cfg, rng: this.rngs.get(m.id)!, events: this.bus, tick: this.state.tick, isDayEnd };
+    const c = this.ctxs.get(m.id)!;
+    c.tick = this.state.tick;
+    c.isDayEnd = isDayEnd;
+    return c;
   }
 
   /** @internal ext defaults for modules (new game and restore). */
   initModules(): void {
     for (const m of this.pipeline.modules) if (!(m.id in this.state.ext)) m.init?.(this.state, this.cfg);
+  }
+
+  /** @internal runs each module's optional validateExt on its saved block; failures become SimRestoreError('corrupt'). */
+  validateModuleExt(): void {
+    for (const m of this.pipeline.modules) {
+      if (!m.validateExt) continue;
+      try { m.validateExt(this.state.ext[m.id], this.cfg); } catch (e) {
+        if (e instanceof SimRestoreError) throw e;
+        throw new SimRestoreError('corrupt', `state.ext.${m.id}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
   }
 
   /** @internal new-game population hooks. */
@@ -87,9 +109,11 @@ export class Simulation implements ISimulation {
   private validate(cmd: Command): CommandResult {
     if (this.state.status === 'collapsed') return invalidState;
     if (CORE_COMMANDS.includes(cmd.type)) return validateCore(cmd);
+    if (LIFECYCLE_COMMANDS.includes(cmd.type)) return validateLifecycle(cmd, this.state);
     const m = this.pipeline.routes.get(cmd.type);
     if (!m) return invalidState;
-    return m.validateCommand!(cmd, this.ctx(m, false));
+    const was = this.ctxs.get(m.id)!.isDayEnd; // dispatch may re-enter from a listener during this module's run
+    const r = m.validateCommand!(cmd, this.ctx(m, false)); this.ctxs.get(m.id)!.isDayEnd = was; return r;
   }
 
   private applyQueue(): void {
@@ -99,6 +123,7 @@ export class Simulation implements ISimulation {
     for (const cmd of q) {
       if (!this.validate(cmd).ok) continue; // state changed since dispatch
       if (CORE_COMMANDS.includes(cmd.type)) applyCore(cmd, this.state);
+      else if (LIFECYCLE_COMMANDS.includes(cmd.type)) applyLifecycle(cmd, this.state);
       else {
         const m = this.pipeline.routes.get(cmd.type)!;
         m.applyCommand!(cmd, this.ctx(m, false));
@@ -126,7 +151,10 @@ export class Simulation implements ISimulation {
     this.runAll(this.pipeline.middle, isDayEnd);
     if (isDayEnd) this.closeDay();
     this.runAll(this.pipeline.after, isDayEnd);
-    if (isDayEnd) { s.day++; s.tickOfDay = 0; }
+    if (isDayEnd) {
+      s.day++; s.tickOfDay = 0;
+      if (s.status === 'running') { s.speed = 0; s.awaitingNextDay = true; } // auto-pause until startNextDay
+    }
     pruneFinished(s, this.cfg.sim.retainTicks);
     this.snap = null; // drop a snapshot built mid-step by an event listener
   }
@@ -171,15 +199,7 @@ export function restoreSimulation(cfg: GameConfig, json: string, modules: readon
   const data = migrateSim(parsed);
   const st = data.state;
   if (!isObj(st) || typeof data.seed !== 'number' || !isObj(data.rng)) throw new SimRestoreError('corrupt', 'malformed save');
-  for (const k of ['patients', 'staff', 'slots', 'queue'] as const) {
-    if (!Array.isArray(st[k])) throw new SimRestoreError('corrupt', `state.${k} must be an array`);
-  }
-  for (const k of ['market', 'dayStats', 'modifiers', 'ext'] as const) {
-    if (!isObj(st[k])) throw new SimRestoreError('corrupt', `state.${k} must be an object`);
-  }
-  for (const k of ['tick', 'day', 'tickOfDay', 'funds', 'supplies', 'tier'] as const) {
-    if (typeof st[k] !== 'number') throw new SimRestoreError('corrupt', `state.${k} must be a number`);
-  }
+  validateSavedState(st);
   const state = st as unknown as SimState;
   state.seed = data.seed;
   const sim = new Simulation(cfg, state, modules);
@@ -198,6 +218,7 @@ export function restoreSimulation(cfg: GameConfig, json: string, modules: readon
   // content added since the save is fine: append slots that are new in the layout
   for (const s of buildSlots(cfg, state.tier)) if (!slotIds.has(s.id)) state.slots.push(s);
   sim.initModules();
+  sim.validateModuleExt();
   sim.restoreRng(data.rng);
   return sim;
 }

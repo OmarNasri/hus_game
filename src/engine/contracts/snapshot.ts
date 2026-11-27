@@ -1,7 +1,7 @@
 /** Read-only world snapshot handed to renderer, UI and audio. Never mutate. M2 parts have valid empty defaults in M1. */
 import type {
   Acuity, CollapseCause, EntityId, GameStatus, MetricId, Metrics, Minutes, PatientPhase, Policy, Role,
-  SlotKind, SpecialtyId, Speed, StaffState, Zone,
+  SlotKind, SpecialtyId, Speed, StaffState, StrainLevel, Zone,
 } from './types';
 
 /** One patient as seen by renderer/UI. */
@@ -242,6 +242,8 @@ export interface WorldSnapshot {
   readonly tier: number;
   /** 0..100 */
   readonly strain: number;
+  /** strain band derived from strain, warnAt and criticalAt */
+  readonly strainLevel: StrainLevel;
   /** game minutes until collapse while strain is 100; null otherwise */
   readonly collapseCountdownMin: Minutes | null;
   readonly market: MarketSnapshot;

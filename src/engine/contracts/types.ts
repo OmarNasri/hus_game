@@ -11,6 +11,8 @@ export type Minutes = number;
 export type Role = 'doctor' | 'nurse' | 'specialist' | 'technician';
 /** Staff post / treatment zone. Tier 1 uses 'emergency' and 'ward' only. */
 export type Zone = 'emergency' | 'ward' | 'diagnostics' | 'theatre' | 'clinic';
+/** Strain band: ok below warnAt, warn from warnAt, critical from criticalAt. */
+export type StrainLevel = 'ok' | 'warn' | 'critical';
 /** Specialty id from content packs, e.g. 'cardiac', 'bone', 'internal', 'surgery', 'trauma'. */
 export type SpecialtyId = string;
 /** Triage acuity: 1 = immediate, 2 = urgent, 3 = standard. */
