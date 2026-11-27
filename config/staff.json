@@ -1,0 +1,17 @@
+{
+  "wagePerDayByRole": { "doctor": 160, "nurse": 100, "specialist": 240, "technician": 130 },
+  "fatiguePerMinBusy": 0.12,
+  "fatigueRecoverPerMin": 0.15,
+  "fatigueSlowAt": 70,
+  "fatigueSpeedMult": 0.7,
+  "forcedRestMin": 120,
+  "callInCostByRole": { "doctor": 300, "nurse": 180, "specialist": 450, "technician": 250 },
+  "callInDelayMin": 30,
+  "callInDurationMin": 480,
+  "startStaff": [
+    { "role": "doctor", "post": "emergency", "count": 2 },
+    { "role": "nurse", "post": "emergency", "count": 2 },
+    { "role": "nurse", "post": "ward", "count": 1 }
+  ],
+  "namePool": ["Aino", "Eero", "Helmi", "Onni", "Siiri", "Veeti", "Ilona", "Elias", "Aada", "Leevi", "Venla", "Oskari", "Kerttu", "Tapio", "Pihla", "Joonas", "Maija", "Niilo", "Saara", "Väinö"]
+}

@@ -1,0 +1,37 @@
+[
+  {
+    "id": "minor-injury", "nameKey": "condition.minor-injury", "acuity": [3], "minTier": 1, "weight": 40,
+    "steps": [
+      { "zone": "emergency", "slotKind": "bay", "staff": [{ "role": "nurse", "count": 1 }], "durationMin": 15, "supplies": 1 }
+    ],
+    "income": 80, "reputationGain": 0.15,
+    "decayPerMinByAcuity": { "1": 2.0, "2": 0.5, "3": 0.25 }, "walkoutAtZero": true
+  },
+  {
+    "id": "infection", "nameKey": "condition.infection", "acuity": [2, 3], "minTier": 1, "weight": 30,
+    "steps": [
+      { "zone": "emergency", "slotKind": "bay", "staff": [{ "role": "doctor", "count": 1 }], "durationMin": 10, "supplies": 0 },
+      { "zone": "ward", "slotKind": "bed", "staff": [{ "role": "nurse", "count": 1 }], "durationMin": 90, "supplies": 2 }
+    ],
+    "income": 220, "reputationGain": 0.3,
+    "decayPerMinByAcuity": { "1": 2.0, "2": 0.5, "3": 0.25 }, "walkoutAtZero": true
+  },
+  {
+    "id": "fracture", "nameKey": "condition.fracture", "acuity": [2], "minTier": 1, "weight": 20,
+    "steps": [
+      { "zone": "emergency", "slotKind": "bay", "staff": [{ "role": "doctor", "count": 1 }, { "role": "nurse", "count": 1 }], "durationMin": 25, "supplies": 2 },
+      { "zone": "ward", "slotKind": "bed", "staff": [{ "role": "nurse", "count": 1 }], "durationMin": 60, "supplies": 1 }
+    ],
+    "income": 300, "reputationGain": 0.45,
+    "decayPerMinByAcuity": { "1": 2.0, "2": 0.5, "3": 0.25 }, "walkoutAtZero": false
+  },
+  {
+    "id": "cardiac-event", "nameKey": "condition.cardiac-event", "acuity": [1], "minTier": 1, "weight": 10,
+    "steps": [
+      { "zone": "emergency", "slotKind": "bay", "staff": [{ "role": "doctor", "count": 1 }, { "role": "nurse", "count": 1 }], "durationMin": 20, "supplies": 2 },
+      { "zone": "ward", "slotKind": "bed", "staff": [{ "role": "nurse", "count": 1 }], "durationMin": 120, "supplies": 3 }
+    ],
+    "income": 600, "reputationGain": 0.8,
+    "decayPerMinByAcuity": { "1": 2.0, "2": 0.5, "3": 0.25 }, "walkoutAtZero": false
+  }
+]

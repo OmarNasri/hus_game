@@ -1,0 +1,20 @@
+{
+  "roundDays": 7,
+  "winRounds": 3,
+  "minDayForWin": 140,
+  "minWinScore": 72,
+  "weights": { "finance": 25, "availability": 30, "quality": 20, "satisfaction": 15, "wellbeing": 10 },
+  "windowDays": 7,
+  "finance": {
+    "fundsTargetByTier": [5000, 12000, 25000, 45000, 75000, 120000],
+    "dailyNetRefByTier": [800, 1800, 3500, 6000, 10000, 15000],
+    "fundsWeight": 0.5
+  },
+  "availability": { "inTimeWeight": 0.6, "lostPenaltyMult": 2 },
+  "quality": { "deathPenaltyMult": 4 },
+  "satisfaction": { "reputationWeight": 0.5, "waitRefMin": 120 },
+  "wellbeing": { "fatigueWeight": 0.6 },
+  "rivalCatchUp": { "gapStartPts": 8, "maxBonusMult": 1.5, "trailGapPts": 10, "maxEaseMult": 0.6 },
+  "rivalAdapt": { "fromStage": 4, "adaptGain": 0.05, "adaptMaxBonusPts": 0.4 },
+  "rivalCeilingMax": 92
+}

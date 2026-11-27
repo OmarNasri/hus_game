@@ -9,3 +9,11 @@ docs/setup/
 # --- Agent runtime state ---
 # Autopilot per-session state (session id, continuation counter)
 docs/plan/AUTOPILOT.json
+
+# --- Build / tooling output ---
+node_modules/
+dist/
+artifacts/
+*.log
+.vite/
+coverage/

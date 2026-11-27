@@ -1,0 +1,40 @@
+{
+  "rooms": [
+    { "id": "waiting-room", "x": 0, "y": 0, "w": 12, "h": 10, "labelKey": "room.waiting-room", "unlockTier": 1 },
+    { "id": "triage", "x": 12, "y": 0, "w": 8, "h": 10, "labelKey": "room.triage", "unlockTier": 1 },
+    { "id": "emergency", "x": 20, "y": 0, "w": 20, "h": 10, "labelKey": "room.emergency", "unlockTier": 1 },
+    { "id": "corridor", "x": 0, "y": 10, "w": 40, "h": 4, "labelKey": "room.corridor", "unlockTier": 1 },
+    { "id": "ward", "x": 0, "y": 14, "w": 24, "h": 10, "labelKey": "room.ward", "unlockTier": 1 },
+    { "id": "supply-store", "x": 24, "y": 14, "w": 8, "h": 10, "labelKey": "room.supply-store", "unlockTier": 1 },
+    { "id": "staff-room", "x": 32, "y": 14, "w": 8, "h": 10, "labelKey": "room.staff-room", "unlockTier": 1 }
+  ],
+  "slots": [
+    { "id": "seat-1", "kind": "seat", "roomId": "waiting-room", "x": 2, "y": 2, "unlockTier": 1 },
+    { "id": "seat-2", "kind": "seat", "roomId": "waiting-room", "x": 5, "y": 2, "unlockTier": 1 },
+    { "id": "seat-3", "kind": "seat", "roomId": "waiting-room", "x": 8, "y": 2, "unlockTier": 1 },
+    { "id": "seat-4", "kind": "seat", "roomId": "waiting-room", "x": 2, "y": 5, "unlockTier": 1 },
+    { "id": "seat-5", "kind": "seat", "roomId": "waiting-room", "x": 5, "y": 5, "unlockTier": 1 },
+    { "id": "seat-6", "kind": "seat", "roomId": "waiting-room", "x": 8, "y": 5, "unlockTier": 1 },
+    { "id": "triage-1", "kind": "triageDesk", "roomId": "triage", "x": 16, "y": 4, "unlockTier": 1 },
+    { "id": "bay-1", "kind": "bay", "roomId": "emergency", "x": 24, "y": 4, "unlockTier": 1 },
+    { "id": "bay-2", "kind": "bay", "roomId": "emergency", "x": 29, "y": 4, "unlockTier": 1 },
+    { "id": "bay-3", "kind": "bay", "roomId": "emergency", "x": 34, "y": 4, "unlockTier": 1 },
+    { "id": "bed-1", "kind": "bed", "roomId": "ward", "x": 3, "y": 18, "unlockTier": 1 },
+    { "id": "bed-2", "kind": "bed", "roomId": "ward", "x": 8, "y": 18, "unlockTier": 1 },
+    { "id": "bed-3", "kind": "bed", "roomId": "ward", "x": 13, "y": 18, "unlockTier": 1 },
+    { "id": "bed-4", "kind": "bed", "roomId": "ward", "x": 18, "y": 18, "unlockTier": 1 }
+  ],
+  "entrance": { "x": 1, "y": 12 },
+  "waypoints": [
+    { "id": "wp-entrance", "x": 1, "y": 12 },
+    { "id": "wp-waiting", "x": 6, "y": 8 },
+    { "id": "wp-corridor-w", "x": 8, "y": 12 },
+    { "id": "wp-triage", "x": 16, "y": 8 },
+    { "id": "wp-corridor-mid", "x": 20, "y": 12 },
+    { "id": "wp-emergency", "x": 28, "y": 8 },
+    { "id": "wp-corridor-e", "x": 32, "y": 12 },
+    { "id": "wp-ward", "x": 10, "y": 15 },
+    { "id": "wp-supply", "x": 28, "y": 15 },
+    { "id": "wp-staff-room", "x": 36, "y": 15 }
+  ]
+}

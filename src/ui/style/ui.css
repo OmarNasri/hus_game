@@ -1,0 +1,86 @@
+/* UI shell styles. Palette lives in CSS variables; minimum font size 14px; no fixed-width labels
+   (Finnish strings run about 30% longer, so bars wrap and grow instead of clipping). */
+:root {
+  --ui-bg: #14202b;
+  --ui-panel: #1d2e3c;
+  --ui-panel-2: #263c4e;
+  --ui-text: #eef3f7;
+  --ui-text-dim: #aebccb;
+  --ui-accent: #4cc3d9;
+  --ui-ok: #4caf7d;
+  --ui-warn: #f0b429;
+  --ui-critical: #ff6b5b;
+  --ui-focus: #ffd84d;
+  --ui-border: #3b556b;
+  --ui-font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --ui-font-size: max(14px, 0.9vw);
+  --ui-gap: 0.5rem;
+  --ui-radius: 6px;
+}
+
+html, body { margin: 0; height: 100%; background: var(--ui-bg); }
+#app { position: relative; width: 100%; height: 100%; }
+
+.ui-root {
+  position: absolute; inset: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "top top top"
+    "left canvas right"
+    "log log log";
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  box-sizing: border-box;
+  font: var(--ui-font-size) / 1.35 var(--ui-font);
+  color: var(--ui-text);
+  pointer-events: none;
+}
+.ui-root > * { pointer-events: auto; }
+
+.slot-topBar { grid-area: top; }
+.slot-leftPanel { grid-area: left; }
+.slot-canvasHost { grid-area: canvas; position: relative; min-width: 0; min-height: 0; outline-offset: -3px; }
+.slot-canvasHost:focus-visible { outline: 3px solid var(--ui-focus); }
+.slot-rightPanel { grid-area: right; }
+.slot-bottomLog { grid-area: log; }
+.slot-overlay { position: absolute; inset: 0; pointer-events: none; }
+.slot-overlay > * { pointer-events: auto; }
+.slot-leftPanel, .slot-rightPanel, .slot-bottomLog {
+  background: var(--ui-panel); border: 1px solid var(--ui-border); overflow: auto;
+  min-width: 0; max-width: 28vw; padding: var(--ui-gap);
+}
+.slot-bottomLog { max-width: none; max-height: 20vh; }
+.slot-leftPanel:empty, .slot-rightPanel:empty, .slot-bottomLog:empty { display: none; }
+
+.slot-topBar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-gap) 1.25rem;
+  padding: 0.4rem 0.75rem; background: var(--ui-panel); border-bottom: 1px solid var(--ui-border);
+}
+.hospital-name { margin: 0; font-size: 1.15em; font-weight: 700; }
+.stat { display: flex; align-items: baseline; gap: 0.4rem; flex-wrap: wrap; }
+.stat-label { color: var(--ui-text-dim); }
+.stat-value { font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat.time { gap: 0.6rem; }
+.stat.negative .funds { color: var(--ui-critical); }
+
+.strain { align-items: center; }
+.bar { width: 8rem; min-width: 5rem; height: 0.8rem; background: var(--ui-panel-2); border: 1px solid var(--ui-border); border-radius: 4px; overflow: hidden; }
+.bar-fill { height: 100%; width: 0; background: var(--ui-ok); }
+.strain[data-level="warn"] .bar-fill { background: var(--ui-warn); background-image: repeating-linear-gradient(45deg, transparent 0 6px, rgba(0,0,0,.25) 6px 9px); }
+.strain[data-level="critical"] .bar-fill { background: var(--ui-critical); background-image: repeating-linear-gradient(90deg, transparent 0 4px, rgba(0,0,0,.35) 4px 8px); }
+.strain-label { font-weight: 600; }
+.strain[data-level="warn"] .strain-label::before { content: "\25B2 "; }
+.strain[data-level="critical"] .strain-label::before { content: "\25A0 "; }
+
+.rank-slot:empty { display: none; }
+.btn-group { display: inline-flex; flex-wrap: wrap; gap: 2px; }
+.slot-topBar .speeds { margin-left: auto; }
+.btn {
+  font: inherit; color: var(--ui-text); background: var(--ui-panel-2); border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius); padding: 0.25rem 0.7rem; min-height: 2rem; cursor: pointer;
+}
+.btn:hover { background: #31506a; }
+.btn[aria-pressed="true"] { background: var(--ui-accent); color: #08222a; border-color: var(--ui-accent); font-weight: 700; }
+:where(button, [href], input, select, [tabindex]):focus-visible { outline: 3px solid var(--ui-focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

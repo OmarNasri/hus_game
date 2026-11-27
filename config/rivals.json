@@ -1,0 +1,32 @@
+[
+  {
+    "id": "sinikallio", "name": "Sinikallio Terveys", "color": "#6f8fa8",
+    "start": { "finance": 62, "availability": 64, "quality": 66, "satisfaction": 64, "wellbeing": 64 },
+    "meanReversion": 0.03,
+    "floor": { "finance": 35, "availability": 35, "quality": 35, "satisfaction": 35, "wellbeing": 35 },
+    "stages": [
+      {
+        "fromDay": 1, "strategy": "steady",
+        "driftPerDay": { "finance": 0.05, "availability": 0.05, "quality": 0.05, "satisfaction": 0.05, "wellbeing": 0.05 },
+        "noisePerDay": 0.4,
+        "ceiling": { "finance": 70, "availability": 70, "quality": 70, "satisfaction": 70, "wellbeing": 70 }
+      }
+    ],
+    "descriptionKey": "rival.sinikallio.desc"
+  },
+  {
+    "id": "koivuniemi", "name": "Koivuniemi Lääkärikeskus", "color": "#8a9a6b",
+    "start": { "finance": 55, "availability": 62, "quality": 76, "satisfaction": 72, "wellbeing": 62 },
+    "meanReversion": 0.03,
+    "floor": { "finance": 35, "availability": 35, "quality": 35, "satisfaction": 35, "wellbeing": 35 },
+    "stages": [
+      {
+        "fromDay": 1, "strategy": "qualityFocus",
+        "driftPerDay": { "finance": 0.02, "availability": 0.04, "quality": 0.08, "satisfaction": 0.06, "wellbeing": 0.03 },
+        "noisePerDay": 0.5,
+        "ceiling": { "finance": 62, "availability": 68, "quality": 80, "satisfaction": 76, "wellbeing": 66 }
+      }
+    ],
+    "descriptionKey": "rival.koivuniemi.desc"
+  }
+]

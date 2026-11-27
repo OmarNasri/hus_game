@@ -1,0 +1,11 @@
+{
+  "perWaitingOverCapacity": 0.05,
+  "perAcuity1Waiting": 0.3,
+  "acuity1GraceMin": 5,
+  "perFatiguedStaff": 0.1,
+  "perSuppliesEmpty": 0.2,
+  "recoveryPerMin": 0.3,
+  "deathSpike": 8,
+  "warnAt": 60,
+  "criticalAt": 85
+}

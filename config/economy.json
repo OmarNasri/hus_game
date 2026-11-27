@@ -1,0 +1,11 @@
+{
+  "dailyGrant": 300,
+  "supplyUnitCost": 10,
+  "supplyBatchSize": 10,
+  "supplyDelayMin": 20,
+  "suppliesLowAt": 10,
+  "supplyStorageCap": 60,
+  "reputationLossPerDeath": 5,
+  "reputationLossPerWalkout": 2,
+  "fullRepGainWaitMin": 30
+}

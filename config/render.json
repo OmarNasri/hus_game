@@ -1,0 +1,40 @@
+{
+  "tileWidthPx": 64,
+  "tileHeightPx": 32,
+  "elevationPxPerMeter": 24,
+  "zoomMin": 0.35,
+  "zoomMax": 2,
+  "panSpeedPxPerSec": 600,
+  "wheelZoomStep": 1.1,
+  "fitPaddingPx": 48,
+  "wallHeightMeters": 2.5,
+  "furnitureHeightMeters": 0.8,
+  "kindOrder": {
+    "floor": 0,
+    "furniture": 1,
+    "agent": 2,
+    "overlay": 3
+  },
+  "moveTweenSec": 0.1,
+  "palette": {
+    "background": "#1d2530",
+    "floor": "#c9ced6",
+    "floorAlt": "#bcc2cc",
+    "wall": "#8f98a6",
+    "label": "#3d4650",
+    "room.waiting-room": "#d3d9cf",
+    "room.triage": "#d6d2c4",
+    "room.emergency": "#d8c9c9",
+    "room.corridor": "#c4c8cf",
+    "room.ward": "#c9d4dc",
+    "room.supply-store": "#cfc9d8",
+    "room.staff-room": "#d2d8c6",
+    "furniture": "#9aa4b2",
+    "acuity1": "#d9453d",
+    "acuity2": "#e5a23a",
+    "acuity3": "#4f9d69",
+    "doctor": "#3f7cc4",
+    "nurse": "#3aa5a0",
+    "selection": "#f2e15a"
+  }
+}
