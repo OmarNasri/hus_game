@@ -1,0 +1,11 @@
+# --- Agent network setup (Claude Code) ---
+# Agent definitions, skills, hooks, and settings
+.claude/
+# Orchestration instructions for the agent team
+CLAUDE.md
+# Example settings for the autopilot hook and permissions
+docs/setup/
+
+# --- Agent runtime state ---
+# Autopilot per-session state (session id, continuation counter)
+docs/plan/AUTOPILOT.json
